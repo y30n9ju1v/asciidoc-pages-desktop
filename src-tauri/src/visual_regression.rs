@@ -199,6 +199,7 @@ fn text_and_math_document() -> (SafeDocument, Vec<TypstAsset>) {
             id: None,
             title: "Introduction".into(),
             level: 1,
+            section_role: None,
             location: loc(),
             blocks: vec![
                 SafeBlock::Paragraph {
@@ -324,6 +325,7 @@ fn korean_english_and_math_document() -> (SafeDocument, Vec<TypstAsset>) {
             id: None,
             title: "소개 Introduction".into(),
             level: 1,
+            section_role: None,
             location: loc(),
             blocks: vec![
                 SafeBlock::Paragraph {
@@ -390,6 +392,7 @@ fn render_to_png(
         heading_numbering: template.heading_numbering,
         body_justification: template.body_justification,
         chapter_starts_on_new_page: template.chapter_starts_on_new_page,
+        facing_pages: false,
         accent_color: None,
         page_width: geometry.width,
         page_height: geometry.height,

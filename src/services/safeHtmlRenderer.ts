@@ -9,6 +9,7 @@ import type {
   SafeContainer,
   SafeColumnsBlock,
   SafeDescriptionList,
+  SafeDiscreteHeading,
   SafeDocumentPart,
   SafeDiagramBlock,
   SafeDocument,
@@ -107,6 +108,10 @@ const INLINE_RENDERERS: Record<SafeInline['type'], InlineRenderer> = {
   mark: (inline, state) =>
     `<mark>${renderInlines((inline as Extract<SafeInline, { type: 'mark' }>).children, state)}</mark>`,
   citation: (inline, state) => renderCitation(inline as Extract<SafeInline, { type: 'citation' }>, state),
+  indexTerm: (inline) => {
+    const term = inline as Extract<SafeInline, { type: 'indexTerm' }>;
+    return term.visible ? escapeHtml(term.primary) : '';
+  },
 };
 
 function renderInline(inline: SafeInline, state: RendererState): string {
@@ -166,8 +171,15 @@ function renderHeader(document: SafeDocument): string {
 
 function renderSection(block: SafeSection, state: RendererState): string {
   const id = state.sectionIds.get(block)!;
-  const headingLevel = Math.min(block.level + 1, 6);
-  return `<div class="sect${block.level}"><h${headingLevel} id="${escapeHtml(id)}">${escapeHtml(block.title)}</h${headingLevel}><div class="sectionbody">${renderBlocks(block.blocks, state)}</div></div>`;
+  const headingLevel = Math.min(Math.max(block.level, 1) + 1, 6);
+  const roleClass = block.sectionRole ? ` section-${block.sectionRole}` : '';
+  return `<div class="sect${block.level}${roleClass}"><h${headingLevel} id="${escapeHtml(id)}">${escapeHtml(block.title)}</h${headingLevel}><div class="sectionbody">${renderBlocks(block.blocks, state)}</div></div>`;
+}
+
+function renderDiscreteHeading(block: SafeDiscreteHeading): string {
+  const headingLevel = Math.min(Math.max(block.level, 1) + 1, 6);
+  const id = block.id ? ` id="${escapeHtml(block.id)}"` : '';
+  return `<h${headingLevel} class="discrete"${id}>${escapeHtml(block.title)}</h${headingLevel}>`;
 }
 
 function renderParagraph(block: SafeParagraph, state: RendererState): string {
@@ -324,6 +336,7 @@ function renderPageBreak(_block: SafePageBreak): string {
 
 const BLOCK_RENDERERS: Record<SafeBlock['type'], BlockRenderer> = {
   section: (block, state) => renderSection(block as SafeSection, state),
+  discreteHeading: (block) => renderDiscreteHeading(block as SafeDiscreteHeading),
   container: (block, state) => renderContainer(block as SafeContainer, state),
   formal: (block, state) => renderFormal(block as SafeFormalBlock, state),
   columns: (block, state) => renderColumns(block as SafeColumnsBlock, state),

@@ -361,6 +361,7 @@ fn write_typst_source(
         heading_numbering: request.template.heading_numbering,
         body_justification: request.template.body_justification,
         chapter_starts_on_new_page: request.template.chapter_starts_on_new_page,
+        facing_pages: false,
         accent_color: validated_accent(request.template.accent_color.as_deref()),
         page_width: geometry.width,
         page_height: geometry.height,
