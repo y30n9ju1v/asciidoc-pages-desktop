@@ -1285,6 +1285,7 @@ mod tests {
                     inlines: vec![SafeInline::Text {
                         value: "Keep source files focused.".into(),
                     }],
+                    blocks: vec![],
                     location: SafeSourceLocation { line: Some(4) },
                 },
             ],
@@ -1636,6 +1637,8 @@ mod tests {
                 inlines: vec![SafeInline::Text {
                     value: "A safe quote.".into(),
                 }],
+                blocks: vec![],
+                preserve_line_breaks: false,
                 attribution: Some("Ada Lovelace".into()),
                 citation: Some("Notes".into()),
                 location: SafeSourceLocation { line: Some(1) },

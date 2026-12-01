@@ -255,11 +255,18 @@ function renderQuote(block: SafeQuote, state: RendererState): string {
     block.citation ? escapeHtml(block.citation) : '',
   ].filter(Boolean);
   const footer = sourceParts.length > 0 ? `<div class="attribution">&#8212; ${sourceParts.join(', ')}</div>` : '';
-  return `<div class="quoteblock"><blockquote><div class="paragraph"><p>${renderInlines(block.inlines, state)}</p></div></blockquote>${footer}</div>`;
+  const inlineHtml = renderInlines(block.inlines, state);
+  const formattedInline = block.preserveLineBreaks ? inlineHtml.replace(/\r?\n/g, '<br>') : inlineHtml;
+  const directHtml = formattedInline ? `<div class="paragraph"><p>${formattedInline}</p></div>` : '';
+  const nestedHtml = block.blocks?.length ? renderBlocks(block.blocks, state) : '';
+  const wrapperClass = block.preserveLineBreaks ? 'verseblock' : 'quoteblock';
+  return `<div class="${wrapperClass}"><blockquote>${directHtml}${nestedHtml}</blockquote>${footer}</div>`;
 }
 
 function renderAdmonition(block: SafeAdmonition, state: RendererState): string {
-  return `<div class="admonitionblock ${block.kind}"><table><tbody><tr><td class="icon"></td><td class="content"><div class="title">${escapeHtml(block.kind)}</div>${renderInlines(block.inlines, state)}</td></tr></tbody></table></div>`;
+  const directHtml = renderInlines(block.inlines, state);
+  const nestedHtml = block.blocks?.length ? renderBlocks(block.blocks, state) : '';
+  return `<div class="admonitionblock ${block.kind}"><table><tbody><tr><td class="icon"></td><td class="content"><div class="title">${escapeHtml(block.kind)}</div>${directHtml}${nestedHtml}</td></tr></tbody></table></div>`;
 }
 
 function renderTableCell(cell: SafeTable['rows'][number][number], state: RendererState, tag: 'td' | 'th'): string {
