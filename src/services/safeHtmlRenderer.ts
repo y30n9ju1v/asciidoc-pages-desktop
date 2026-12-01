@@ -215,11 +215,13 @@ function renderImage(block: SafeImageBlock): string {
   const src = assetSrc(block.asset);
   if (!src) return '';
   const id = block.id ? ` id="${escapeHtml(block.id)}"` : '';
-  const img = `<img src="${escapeHtml(src)}" alt="${escapeHtml(block.alt)}">`;
+  const widthAttr = block.widthPercent ? ` style="width: ${block.widthPercent}%"` : '';
+  const alignClass = block.align ? ` text-${block.align}` : '';
+  const img = `<img src="${escapeHtml(src)}" alt="${escapeHtml(block.alt)}"${widthAttr}>`;
   if (block.caption) {
-    return `<figure class="imageblock"${id}><div class="content">${img}</div><figcaption>${escapeHtml(block.caption)}</figcaption></figure>`;
+    return `<figure class="imageblock${alignClass}"${id}><div class="content">${img}</div><figcaption>${escapeHtml(block.caption)}</figcaption></figure>`;
   }
-  return `<div class="imageblock"${id}><div class="content">${img}</div></div>`;
+  return `<div class="imageblock${alignClass}"${id}><div class="content">${img}</div></div>`;
 }
 
 function checklistMarker(checked: boolean | null): string {
@@ -270,7 +272,10 @@ function renderAdmonition(block: SafeAdmonition, state: RendererState): string {
 }
 
 function renderTableCell(cell: SafeTable['rows'][number][number], state: RendererState, tag: 'td' | 'th'): string {
-  return `<${tag}>${renderInlines(cell.inlines, state)}</${tag}>`;
+  const colspan = cell.colspan && cell.colspan > 1 ? ` colspan="${cell.colspan}"` : '';
+  const rowspan = cell.rowspan && cell.rowspan > 1 ? ` rowspan="${cell.rowspan}"` : '';
+  const align = cell.align ? ` style="text-align: ${cell.align}"` : '';
+  return `<${tag}${colspan}${rowspan}${align}>${renderInlines(cell.inlines, state)}</${tag}>`;
 }
 
 function renderTableRow(row: SafeTable['rows'][number], state: RendererState, tag: 'td' | 'th'): string {

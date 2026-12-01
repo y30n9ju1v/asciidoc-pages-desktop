@@ -1061,6 +1061,8 @@ mod tests {
                     caption: None,
                     rows: vec![vec!["Category".into(), "Feature".into()]],
                     has_header: true,
+                    column_widths: vec![],
+                    column_alignments: vec![],
                     location: SafeSourceLocation { line: Some(3) },
                 },
                 SafeBlock::Image {
@@ -1070,6 +1072,8 @@ mod tests {
                     },
                     alt: "Cover".into(),
                     caption: Some("Sample cover".into()),
+                    width_percent: None,
+                    align: None,
                     location: SafeSourceLocation { line: Some(5) },
                 },
             ],
@@ -1277,6 +1281,8 @@ mod tests {
                         vec!["PDF".into(), "Print".into()],
                     ],
                     has_header: true,
+                    column_widths: vec![],
+                    column_alignments: vec![],
                     location: SafeSourceLocation { line: Some(1) },
                 },
                 SafeBlock::Admonition {
@@ -1302,6 +1308,8 @@ mod tests {
                 id: None,
                 caption: None,
                 has_header: true,
+                column_widths: vec![],
+                column_alignments: vec![],
                 location: SafeSourceLocation { line: Some(1) },
                 rows: vec![
                     vec![SafeTableCell {
@@ -1311,6 +1319,9 @@ mod tests {
                                 value: "Capability".into(),
                             }],
                         }],
+                        colspan: None,
+                        rowspan: None,
+                        align: None,
                     }],
                     vec![SafeTableCell {
                         text: "See source".into(),
@@ -1329,6 +1340,9 @@ mod tests {
                                 key: "typst".into(),
                             },
                         ],
+                        colspan: None,
+                        rowspan: None,
+                        align: None,
                     }],
                 ],
             }],
@@ -1405,6 +1419,8 @@ mod tests {
                 },
                 alt: "Cover".into(),
                 caption: None,
+                width_percent: None,
+                align: None,
                 location: SafeSourceLocation { line: Some(1) },
             }],
             ..minimal_document()
@@ -1696,6 +1712,8 @@ mod tests {
                 },
                 alt: "Cover".into(),
                 caption: None,
+                width_percent: None,
+                align: None,
                 location: SafeSourceLocation { line: Some(1) },
             }],
             ..minimal_document()
@@ -1736,6 +1754,8 @@ mod tests {
                 },
                 alt: "Cover".into(),
                 caption: None,
+                width_percent: None,
+                align: None,
                 location: SafeSourceLocation { line: Some(1) },
             }],
             ..minimal_document()
@@ -1821,6 +1841,8 @@ mod tests {
                 },
                 alt: "Cover".into(),
                 caption: None,
+                width_percent: None,
+                align: None,
                 location: SafeSourceLocation { line: Some(1) },
             }],
             ..minimal_document()

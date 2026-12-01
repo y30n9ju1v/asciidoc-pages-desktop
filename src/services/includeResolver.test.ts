@@ -72,4 +72,26 @@ describe('resolveIncludes', () => {
 
     expect(out).toContain('Top secret content.');
   });
+
+  it('applies leveloffset, lines, and tag filters on included files', async () => {
+    readTextFileMock.mockImplementation(async (path: string) => {
+      if (path === '/Users/foo/book/ch1.adoc') return '= Chapter\n\n== Section\n\n----\n= Not a heading\n----';
+      if (path === '/Users/foo/book/lines.txt') return 'L1\nL2\nL3\nL4\nL5';
+      if (path === '/Users/foo/book/tagged.rs') {
+        return 'fn ignored() {}\n// tag::demo[]\nfn kept() {}\n// end::demo[]\nfn trailing() {}';
+      }
+      throw new Error(`unexpected path ${path}`);
+    });
+
+    const shifted = await resolveIncludes('include::ch1.adoc[leveloffset=+1]', currentPath);
+    expect(shifted).toContain('== Chapter');
+    expect(shifted).toContain('=== Section');
+    expect(shifted).toContain('= Not a heading');
+
+    const sliced = await resolveIncludes('include::lines.txt[lines=2..3;5]', currentPath);
+    expect(sliced).toBe('L2\nL3\nL5');
+
+    const tagged = await resolveIncludes('include::tagged.rs[tag=demo]', currentPath);
+    expect(tagged).toBe('fn kept() {}');
+  });
 });

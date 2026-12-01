@@ -284,6 +284,8 @@ fn table_image_and_diagram_document() -> (SafeDocument, Vec<TypstAsset>) {
                     vec!["Beta".into(), "2".into()],
                 ],
                 has_header: true,
+                column_widths: vec![],
+                column_alignments: vec![],
                 location: loc(),
             },
             SafeBlock::Image {
@@ -293,6 +295,8 @@ fn table_image_and_diagram_document() -> (SafeDocument, Vec<TypstAsset>) {
                 },
                 alt: "Cover".into(),
                 caption: None,
+                width_percent: None,
+                align: None,
                 location: loc(),
             },
             SafeBlock::Diagram {

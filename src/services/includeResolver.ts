@@ -8,6 +8,105 @@ const INCLUDE_RE = /^include::([^[]+)\[(.*?)\]$/gm;
 interface IncludeDirective {
   fullMatch: string;
   relativePath: string;
+  rawAttributes: string;
+}
+
+interface IncludeAttributes {
+  leveloffset?: string;
+  lines?: string;
+  tags?: string[];
+}
+
+function parseIncludeAttributes(raw: string): IncludeAttributes {
+  const result: IncludeAttributes = {};
+  if (!raw.trim()) return result;
+  const pairRe = /([a-zA-Z0-9_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^,\]]*))/g;
+  let match = pairRe.exec(raw);
+  while (match) {
+    const key = match[1].toLowerCase();
+    const value = (match[2] ?? match[3] ?? match[4] ?? '').trim();
+    if (key === 'leveloffset') result.leveloffset = value;
+    else if (key === 'lines') result.lines = value;
+    else if (key === 'tag' && value) result.tags = [...(result.tags ?? []), value];
+    else if (key === 'tags' && value) {
+      result.tags = [
+        ...(result.tags ?? []),
+        ...value
+          .split(/[;,]/)
+          .map((t) => t.trim())
+          .filter(Boolean),
+      ];
+    }
+    match = pairRe.exec(raw);
+  }
+  return result;
+}
+
+function filterByLines(content: string, spec: string): string {
+  const lines = content.split(/\r?\n/);
+  const selected = new Set<number>();
+  for (const part of spec
+    .split(/[;,]/)
+    .map((p) => p.trim())
+    .filter(Boolean)) {
+    const rangeMatch = part.match(/^(\d+)\.\.(-?\d+)$/);
+    if (rangeMatch) {
+      const start = Math.max(1, Number(rangeMatch[1]));
+      const rawEnd = Number(rangeMatch[2]);
+      const end = rawEnd < 0 ? lines.length : Math.min(lines.length, rawEnd);
+      for (let line = start; line <= end; line += 1) selected.add(line);
+      continue;
+    }
+    if (/^\d+$/.test(part)) {
+      const line = Number(part);
+      if (line >= 1 && line <= lines.length) selected.add(line);
+    }
+  }
+  return lines.filter((_, idx) => selected.has(idx + 1)).join('\n');
+}
+
+function filterByTags(content: string, tags: string[]): string {
+  const wanted = new Set(tags);
+  const lines = content.split(/\r?\n/);
+  const active = new Set<string>();
+  const output: string[] = [];
+  for (const line of lines) {
+    const tagMatch = line.match(/\b(tag|end)::([A-Za-z0-9_.-]+)\[\]/);
+    if (tagMatch) {
+      const [, kind, name] = tagMatch;
+      if (kind === 'tag') active.add(name);
+      else active.delete(name);
+      continue;
+    }
+    if ([...active].some((name) => wanted.has(name))) {
+      output.push(line);
+    }
+  }
+  return output.join('\n');
+}
+
+function applyLevelOffset(content: string, rawOffset: string): string {
+  const match = rawOffset.match(/^([+-])?(\d+)$/);
+  if (!match) return content;
+  const sign = match[1];
+  const amount = Number(match[2]);
+  if (!Number.isFinite(amount)) return content;
+  const delta = sign === '-' ? -amount : amount;
+  return mapAsciiDocProse(content, (prose) =>
+    prose.replace(/^(=+)(\s+)/gm, (_raw, equals: string, space: string) => {
+      const nextLevel = Math.min(6, Math.max(1, sign ? equals.length + delta : amount));
+      return `${'='.repeat(nextLevel)}${space}`;
+    }),
+  );
+}
+
+function transformIncludedContent(content: string, rawAttributes: string): string {
+  const attrs = parseIncludeAttributes(rawAttributes);
+  let out = content;
+  if (attrs.lines) out = filterByLines(out, attrs.lines);
+  if (attrs.tags?.length) out = filterByTags(out, attrs.tags);
+  if (attrs.leveloffset) out = applyLevelOffset(out, attrs.leveloffset);
+  return out;
 }
 
 interface IncludeContext {
@@ -49,8 +148,9 @@ async function resolveDirective(
 
   try {
     const fileText = await readTextFile(targetPath);
+    const transformed = transformIncludedContent(fileText, directive.rawAttributes);
     const visited = new Set(context.visited).add(targetPath);
-    return resolveIncludeContent(fileText, targetPath, { ...context, depth: context.depth + 1, visited });
+    return resolveIncludeContent(transformed, targetPath, { ...context, depth: context.depth + 1, visited });
   } catch (err) {
     console.warn(`Could not resolve include file: ${targetPath}`, err);
     return missingInclude(directive.relativePath);
@@ -67,8 +167,8 @@ async function resolveIncludeContent(
   const directives: IncludeDirective[] = [];
   const marker = `include-${crypto.randomUUID()}`;
   let resolvedContent = mapAsciiDocProse(content, (text) =>
-    text.replace(INCLUDE_RE, (fullMatch, relativePath: string) => {
-      directives.push({ fullMatch, relativePath: relativePath.trim() });
+    text.replace(INCLUDE_RE, (fullMatch, relativePath: string, rawAttributes: string) => {
+      directives.push({ fullMatch, relativePath: relativePath.trim(), rawAttributes: rawAttributes ?? '' });
       return `${marker}-${directives.length - 1}`;
     }),
   );
