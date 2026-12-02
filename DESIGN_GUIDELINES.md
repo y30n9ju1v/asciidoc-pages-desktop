@@ -70,7 +70,7 @@ AsciiDoc 문서와 보관함은 신뢰할 수 없는 입력으로 취급한다.
 - HTML은 DOMPurify로 살균하고 CSP를 유지한다. `file:` URL, 인라인 스크립트, 임의 외부 자원은 기본적으로 허용하지 않는다.
 - AsciiDoc 파서의 AST는 곧바로 출판 출력에 쓰지 않는다. `SafeDocument`의 명시적 allow-list(섹션·문단·설명 목록·목록(체크리스트 포함)·코드·Mermaid·수식·이미지(블록+인라인)·위/아래 첨자·강조 표시·표 등)로 정규화하고, Safe HTML과 EPUB 출력기는 이 모델만 입력으로 받는다(HTML은 `safeHtmlRenderer.ts`, EPUB은 `epubExporter.ts`가 `renderSafeBlocksToHtml`로 챕터별로 렌더링). HTML·DOM·파일 핸들·실행 가능한 확장은 그 모델에 넣지 않는다.
 - `SafeDocument` 정규화는 순수 함수여야 한다. 지원하지 않는 블록·raw passthrough·안전하지 않은 자산 경로는 원문을 통과시키지 않고 위치가 있는 진단으로 남긴다 — 이 정책은 문단뿐 아니라 목록 항목·인용·admonition·설명 목록에도 동일하게 적용한다. 출판 전에는 error 진단을 반드시 해결한다.
-- SafeDocument variant·필드·enum·role·version이나 출판 번호 흐름을 변경할 때는 TypeScript와 Rust뿐 아니라 `packages/asciidoc-typst/lean`의 검증 모델, 증명, 공유 fixture와 `safe-document-contract.json`을 같은 변경에서 갱신한다. Lean 모델이 Rust/Typst 전체를 증명한다고 과장하지 않고, 공유 corpus가 구현의 실행 일치를 담당하는 경계를 유지한다.
+- SafeDocument variant·필드·enum·role·version이나 출판 번호 흐름을 변경할 때는 TypeScript와 Rust뿐 아니라 `packages/asciidoc-typst/lean`의 typed decoder, migration, publication-request 증명, 공유 fixture와 `safe-document-contract.json`을 같은 변경에서 갱신한다. bibliography와 asset manifest도 문서와 따로 검증하지 않고 `VerifiedPublicationRequest` 경계에서 폐쇄성을 확인한다. Lean 모델이 Asciidoctor나 Rust/Typst 전체를 증명한다고 과장하지 않고, 공유 corpus가 구현의 실행 일치를 담당하는 경계를 유지한다.
 - 이미지·자산 경로는 `SafeAssetRef`(`document-relative` | `remote`)로만 표현한다. `unsafe`에 해당하는 값은 애초에 만들지 않고 `null`을 반환해 호출자가 진단으로 남기게 한다 — 타입에 안전하지 않은 상태를 표현할 수 없게 한다. 렌더러는 타입을 신뢰하지 않고 `isSafeAssetRef()`로 다시 검증한다(수동 구성·Worker 메시지·향후 캐시에는 런타임 타입 보장이 없다).
 - 저장 HTML과 EPUB은 오프라인 동작을 기본값으로 한다. 원격 자원이 필요하면 사용자에게 보이고 Preflight에서 경고한다.
 - 민감한 데이터, API 키, Apple 인증서·Team ID·프로비저닝 프로필을 소스나 프로젝트 파일에 넣지 않는다.

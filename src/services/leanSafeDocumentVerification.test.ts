@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { SAFE_BLOCK_TYPES, SAFE_SECTION_ROLES } from '../../packages/asciidoc-typst/typescript/src/safeDocument';
 import { SAFE_INLINE_TYPES } from '../../packages/asciidoc-typst/typescript/src/safeInline';
 import { renderAsciidoc } from './asciidocService';
+import { collectAssetReferences, collectDiagramCodes, diagramAssetPath } from './pdfPublicationRequest';
 
 const run = promisify(execFile);
 const LEAN_PROJECT = resolve(process.cwd(), 'packages/asciidoc-typst/lean');
@@ -19,15 +20,26 @@ function runLean(args: string[]): Promise<{ stdout: string; stderr: string }> {
   });
 }
 
-async function verifyJsonWithLean(document: unknown): Promise<{ stdout: string; stderr: string }> {
+async function runJsonWithLean(
+  value: unknown,
+  argumentsForPath: (path: string) => string[],
+): Promise<{ stdout: string; stderr: string }> {
   const directory = await mkdtemp(join(tmpdir(), 'asciidoc-typst-lean-'));
-  const path = join(directory, 'safe-document.json');
+  const path = join(directory, 'input.json');
   try {
-    await writeFile(path, JSON.stringify(document), 'utf8');
-    return await runLean([path]);
+    await writeFile(path, JSON.stringify(value), 'utf8');
+    return await runLean(argumentsForPath(path));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+async function verifyJsonWithLean(document: unknown): Promise<{ stdout: string; stderr: string }> {
+  return runJsonWithLean(document, (path) => [path]);
+}
+
+async function verifyPublicationWithLean(envelope: unknown): Promise<{ stdout: string; stderr: string }> {
+  return runJsonWithLean(envelope, (path) => ['--publication', path]);
 }
 
 async function verifyWithLean(source: string): Promise<{ stdout: string; stderr: string }> {
@@ -466,5 +478,43 @@ Appendix text.
       `roles:${contract.sectionRoles.join(',')}`,
       `flow:${contract.flowEvents.join(',')}`,
     ]);
+  });
+
+  it('verifies the document, bibliography, assets, and plan as one publication request', async () => {
+    const rendered = await renderAsciidoc(`= Verified publication
+
+cite:[source]
+
+image::images/cover.png[Cover]
+
+[source,mermaid]
+----
+graph TD
+  A --> B
+----
+`);
+    const document = rendered.safeDocument!;
+    const assetPaths = [
+      ...collectAssetReferences(document)
+        .filter((asset) => asset.kind === 'document-relative')
+        .map((asset) => asset.relativePath),
+      ...collectDiagramCodes(document).map(diagramAssetPath),
+    ];
+    const envelope = {
+      document,
+      bibliographyKeys: ['source'],
+      additionalAssetPaths: [],
+      assetPaths,
+    };
+
+    await expect(verifyPublicationWithLean(envelope)).resolves.toMatchObject({
+      stdout: expect.stringContaining('verified publication:'),
+    });
+    await expect(verifyPublicationWithLean({ ...envelope, bibliographyKeys: [] })).rejects.toMatchObject({
+      stderr: expect.stringContaining('unresolved citation'),
+    });
+    await expect(verifyPublicationWithLean({ ...envelope, assetPaths: [] })).rejects.toMatchObject({
+      stderr: expect.stringContaining('asset manifest is not closed'),
+    });
   });
 });
