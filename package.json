@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "test:publication": "RUN_NATIVE_PUBLICATION=1 vitest run src/services/sampleBookPublication.test.ts",
     "test:lean": "cd packages/asciidoc-typst/lean && lake build && lake env lean Tests.lean && cd ../../.. && RUN_LEAN_VERIFICATION=1 vitest run src/services/leanSafeDocumentVerification.test.ts",
+    "verify:publication-core": "npm run test:lean && cargo test --manifest-path src-tauri/Cargo.toml --lib typst_writer::tests",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "postinstall": "node scripts/syncMonacoDomPurify.mjs"

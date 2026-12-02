@@ -1,0 +1,55 @@
+name: Publication verification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/publication-verification.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/services/**'
+      - 'src-tauri/**'
+      - 'packages/asciidoc-typst/**'
+  push:
+    branches: [master, main]
+    paths:
+      - '.github/workflows/publication-verification.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/services/**'
+      - 'src-tauri/**'
+      - 'packages/asciidoc-typst/**'
+
+permissions:
+  contents: read
+
+jobs:
+  verified-publication-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source and verification submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Lean toolchain manager
+        shell: bash
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Verify Lean and Rust publication boundary
+        run: npm run verify:publication-core
