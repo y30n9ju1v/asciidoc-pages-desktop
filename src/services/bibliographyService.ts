@@ -91,6 +91,7 @@ const INLINE_CITATION_COLLECTORS: Record<SafeInline['type'], InlineCitationColle
     const key = (inline as Extract<SafeInline, { type: 'citation' }>).key;
     if (!keys.includes(key)) keys.push(key);
   },
+  indexTerm: noopInlineCollector,
 };
 
 function collectCitationKeysFromInlines(inlines: SafeInline[], keys: string[]): void {
@@ -106,7 +107,9 @@ function collectBlockChildren(block: SafeBlock, keys: string[]): void {
 }
 
 function collectBlockInlines(block: SafeBlock, keys: string[]): void {
-  collectCitationKeysFromInlines((block as { inlines: SafeInline[] }).inlines, keys);
+  const node = block as { inlines: SafeInline[]; blocks?: SafeBlock[] };
+  collectCitationKeysFromInlines(node.inlines, keys);
+  if (node.blocks?.length) collectCitationKeysFromBlocks(node.blocks, keys);
 }
 
 function collectFromListBlock(block: SafeBlock, keys: string[]): void {
@@ -139,6 +142,7 @@ function collectFromTableBlock(block: SafeBlock, keys: string[]): void {
 
 const BLOCK_CITATION_COLLECTORS: Record<SafeBlock['type'], BlockCitationCollector> = {
   section: collectBlockChildren,
+  discreteHeading: noopBlockCollector,
   container: collectBlockChildren,
   formal: collectBlockChildren,
   columns: collectBlockChildren,

@@ -13,12 +13,11 @@ interface WalkState {
   references: BrokenCrossReference[];
 }
 
-/** Mirrors typst_writer.rs's `is_valid_label_name`. Only ids passing this
- * become Typst labels, and only fragments passing it become `#link(label())`
- * - so both sides must agree on the charset, or Preflight would flag
- * references Typst actually resolves, or miss ones it doesn't. */
+/** Mirrors typst_writer.rs's `is_valid_block_id` and safeDocument.ts's
+ * `safeBlockId`. Both sides must agree on the Unicode/dotted/colon charset so
+ * Preflight catches every unresolved reference that Typst would degrade. */
 function isValidLabelName(id: string): boolean {
-  return /^[A-Za-z0-9_-]+$/.test(id);
+  return /^[\p{L}\p{N}_.:-]+$/u.test(id);
 }
 
 function anchorIdOf(block: SafeBlock): string | null {
@@ -45,8 +44,13 @@ type BlockWalker = (block: SafeBlock, state: WalkState) => void;
 const noop: BlockWalker = () => {};
 
 const walkInlines: BlockWalker = (block, state) => {
-  const { inlines, location } = block as { inlines: SafeInline[]; location: { line: number | null } };
+  const { inlines, blocks, location } = block as {
+    inlines: SafeInline[];
+    blocks?: SafeBlock[];
+    location: { line: number | null };
+  };
   collectFromInlines(inlines, location.line, state);
+  if (blocks?.length) walkBlocks(blocks, state);
 };
 
 const walkChildren: BlockWalker = (block, state) => {
@@ -98,6 +102,7 @@ const walkTable: BlockWalker = (block, state) => {
 
 const BLOCK_WALKERS: Record<SafeBlock['type'], BlockWalker> = {
   section: walkChildren,
+  discreteHeading: noop,
   container: walkChildren,
   formal: walkChildren,
   columns: walkChildren,

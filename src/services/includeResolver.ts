@@ -17,27 +17,27 @@ interface IncludeAttributes {
   tags?: string[];
 }
 
+function applyIncludeAttribute(result: IncludeAttributes, key: string, value: string): void {
+  if (key === 'leveloffset') result.leveloffset = value;
+  else if (key === 'lines') result.lines = value;
+  else if (key === 'tag' && value) result.tags = [...(result.tags ?? []), value];
+  else if (key === 'tags' && value) {
+    const split = value
+      .split(/[;,]/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    result.tags = [...(result.tags ?? []), ...split];
+  }
+}
+
 function parseIncludeAttributes(raw: string): IncludeAttributes {
   const result: IncludeAttributes = {};
   if (!raw.trim()) return result;
   const pairRe = /([a-zA-Z0-9_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^,\]]*))/g;
-  let match = pairRe.exec(raw);
-  while (match) {
+  for (const match of raw.matchAll(pairRe)) {
     const key = match[1].toLowerCase();
     const value = (match[2] ?? match[3] ?? match[4] ?? '').trim();
-    if (key === 'leveloffset') result.leveloffset = value;
-    else if (key === 'lines') result.lines = value;
-    else if (key === 'tag' && value) result.tags = [...(result.tags ?? []), value];
-    else if (key === 'tags' && value) {
-      result.tags = [
-        ...(result.tags ?? []),
-        ...value
-          .split(/[;,]/)
-          .map((t) => t.trim())
-          .filter(Boolean),
-      ];
-    }
-    match = pairRe.exec(raw);
+    applyIncludeAttribute(result, key, value);
   }
   return result;
 }

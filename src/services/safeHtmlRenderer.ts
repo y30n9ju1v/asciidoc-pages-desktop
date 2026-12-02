@@ -127,8 +127,11 @@ function sectionChildren(section: SafeSection): SafeSection[] {
 }
 
 function sectionSlug(section: SafeSection): string {
-  const source = section.id ?? section.title;
-  const slug = source
+  // Preserve explicit section IDs verbatim (e.g. `_서론`, `ch1.sec2`) so
+  // `#_서론` and `#ch1.sec2` cross-reference links resolve identically in
+  // HTML/EPUB and PDF. Only title-derived fallback IDs are slugified.
+  if (section.id) return section.id;
+  const slug = section.title
     .toLowerCase()
     .replace(/[^a-z0-9\u00c0-\uffff]+/g, '-')
     .replace(/(^-|-$)/g, '');

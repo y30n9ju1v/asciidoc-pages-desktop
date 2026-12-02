@@ -164,6 +164,7 @@ const INLINE_ASSET_COLLECTORS: Record<SafeInline['type'], InlineAssetCollector> 
   subscript: collectInlineChildren,
   mark: collectInlineChildren,
   citation: noopInlineCollector,
+  indexTerm: noopInlineCollector,
 };
 
 const noopBlockCollector: BlockAssetCollector = () => {};
@@ -173,9 +174,11 @@ function collectBlockChildren(block: SafeBlock, out: SafeAssetRef[]): void {
   collectFromBlocks((block as { blocks: SafeBlock[] }).blocks, out);
 }
 
-// paragraph/quote/admonition all carry an `inlines: SafeInline[]` field.
+// paragraph/quote/admonition carry `inlines` and optional nested `blocks`.
 function collectBlockInlines(block: SafeBlock, out: SafeAssetRef[]): void {
-  collectFromInlines((block as { inlines: SafeInline[] }).inlines, out);
+  const node = block as { inlines: SafeInline[]; blocks?: SafeBlock[] };
+  collectFromInlines(node.inlines, out);
+  if (node.blocks?.length) collectFromBlocks(node.blocks, out);
 }
 
 function collectFromList(block: SafeBlock, out: SafeAssetRef[]): void {
@@ -208,6 +211,7 @@ function collectFromTable(block: SafeBlock, out: SafeAssetRef[]): void {
 
 const BLOCK_ASSET_COLLECTORS: Record<SafeBlock['type'], BlockAssetCollector> = {
   section: collectBlockChildren,
+  discreteHeading: noopBlockCollector,
   container: collectBlockChildren,
   formal: collectBlockChildren,
   columns: collectBlockChildren,
@@ -262,21 +266,27 @@ function collectDiagramsFromDescriptionList(block: SafeBlock, out: string[]): vo
   for (const item of items) collectDiagramsFromBlocks(item.descriptionBlocks, out);
 }
 
+function collectOptionalDiagramChildren(block: SafeBlock, out: string[]): void {
+  const blocks = (block as { blocks?: SafeBlock[] }).blocks;
+  if (blocks?.length) collectDiagramsFromBlocks(blocks, out);
+}
+
 const BLOCK_DIAGRAM_COLLECTORS: Record<SafeBlock['type'], BlockDiagramCollector> = {
   section: collectDiagramBlockChildren,
+  discreteHeading: noopDiagramCollector,
   container: collectDiagramBlockChildren,
   formal: collectDiagramBlockChildren,
   columns: collectDiagramBlockChildren,
   documentPart: collectDiagramBlockChildren,
   list: collectDiagramsFromList,
   descriptionList: collectDiagramsFromDescriptionList,
+  quote: collectOptionalDiagramChildren,
+  admonition: collectOptionalDiagramChildren,
   diagram: (block, out) => out.push((block as { code: string }).code),
   paragraph: noopDiagramCollector,
   code: noopDiagramCollector,
   mathBlock: noopDiagramCollector,
   image: noopDiagramCollector,
-  quote: noopDiagramCollector,
-  admonition: noopDiagramCollector,
   table: noopDiagramCollector,
   thematicBreak: noopDiagramCollector,
   pageBreak: noopDiagramCollector,

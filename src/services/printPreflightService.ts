@@ -94,6 +94,7 @@ function inspectImage(block: SafeBlock, findings: PrintPreflightFinding[]): void
 
 const BLOCK_INSPECTORS: Record<SafeBlock['type'], BlockInspector> = {
   section: inspectSection,
+  discreteHeading: noBlockFinding,
   table: inspectTable,
   image: inspectImage,
   container: noBlockFinding,
