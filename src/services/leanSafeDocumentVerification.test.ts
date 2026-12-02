@@ -146,4 +146,39 @@ Appendix text.
       expect(stdout.trim()).toBe(labelCase.label);
     }
   });
+
+  it('matches the shared publication-flow case corpus', async () => {
+    const fixturePath = resolve(process.cwd(), 'packages/asciidoc-typst/fixtures/publication-flow-cases.json');
+    const fixture = JSON.parse(await readFile(fixturePath, 'utf8')) as {
+      cases: Array<{ name: string; events: string[]; actions: string[] }>;
+    };
+
+    for (const flowCase of fixture.cases) {
+      const blocks = flowCase.events.map((event, index) => {
+        const location = { line: index + 1 };
+        if (event === 'frontMatter') {
+          return { type: 'documentPart', kind: 'frontMatter', title: null, location, blocks: [] };
+        }
+        if (event === 'chapter' || event === 'appendix') {
+          return {
+            type: 'section',
+            id: `section-${index}`,
+            title: event,
+            level: 1,
+            ...(event === 'appendix' ? { sectionRole: 'appendix' } : {}),
+            location,
+            blocks: [],
+          };
+        }
+        return { type: 'paragraph', text: 'other', inlines: [], location };
+      });
+      const { stdout } = await verifyJsonWithLean({
+        version: 4,
+        metadata: { title: flowCase.name, author: '', language: 'en' },
+        diagnostics: [],
+        blocks,
+      });
+      expect(stdout, flowCase.name).toContain(`actions: ${flowCase.actions.join(',')}`);
+    }
+  });
 });
