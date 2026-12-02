@@ -39,9 +39,9 @@ iPad/iOS 출시 준비와 실기기 검증은 [IOS_IPAD_RELEASE_GUIDE.md](./IOS_
 
 ## 개발 환경
 
-`packages/asciidoc-typst`는 별도 저장소([y30n9ju1v/asciidoc-typst](https://github.com/y30n9ju1v/asciidoc-typst))를 가리키는 git submodule입니다. 새로 clone했다면 `git submodule update --init`을 먼저 실행하세요(`git clone --recurse-submodules`로 한 번에 받아도 됩니다). 이 파이프라인을 수정할 때는 submodule 안에서 커밋·푸시한 뒤, 이 저장소에서 `git add desktop-app/packages/asciidoc-typst`로 가리키는 커밋을 갱신합니다.
+`packages/asciidoc-typst`는 별도 저장소([y30n9ju1v/asciidoc-typst](https://github.com/y30n9ju1v/asciidoc-typst))를 가리키는 git submodule입니다. 새로 clone했다면 `git submodule update --init`을 먼저 실행하세요(`git clone --recurse-submodules`로 한 번에 받아도 됩니다). 이 파이프라인을 수정할 때는 submodule 안에서 커밋·푸시한 뒤, 이 저장소에서 `git add packages/asciidoc-typst`로 가리키는 커밋을 갱신합니다.
 
-저장·복구 실패, 비동기 경합, 샘플 북의 실제 PDF 생성 검증은 [RELIABILITY_TESTING.md](./RELIABILITY_TESTING.md)를 참고하세요. 네이티브 출판 통합 검사는 `npm run test:publication`으로 실행합니다(Rust 및 `pdftotext` 필요).
+저장·복구 실패, 비동기 경합, 샘플 북의 실제 PDF 생성 검증은 [RELIABILITY_TESTING.md](./RELIABILITY_TESTING.md)를 참고하세요. 네이티브 출판 통합 검사는 `npm run test:publication`으로 실행합니다(Rust 및 `pdftotext` 필요). SafeDocument의 Lean 4 검증과 Rust Typst writer의 일치 검사는 `npm run verify:publication-core`로 함께 실행합니다. 이 명령에는 Rust와 [Elan](https://github.com/leanprover/elan)이 필요하며, `packages/asciidoc-typst/lean/lean-toolchain`에 고정된 Lean 버전을 자동으로 설치합니다.
 
 ```bash
 git submodule update --init
@@ -93,6 +93,9 @@ Print proof는 원고와 조판 설정을 대상으로 하는 편집 검토입�
 | `npm run tauri build`                     | 배포용 데스크톱 바이너리 빌드                     |
 | `npm run release:macos:verify`            | Apple 서명·Sandbox entitlement·앱 메타데이터 검증 |
 | `npm run build`                           | 프론트엔드 타입체크 + 빌드                        |
+| `npm run test:lean`                       | SafeDocument Lean 증명·CLI 경계 테스트            |
+| `npm run verify:publication-core`         | Lean 검증 + Rust Typst writer 계약 테스트         |
+| `npm run test:publication`                | 샘플 북의 실제 네이티브 PDF 통합 검사             |
 | `npm run lint` / `npm run lint:fix`       | ESLint 검사 / 자동 수정                           |
 | `npm run format` / `npm run format:check` | Prettier 포맷 적용 / 검사                         |
 

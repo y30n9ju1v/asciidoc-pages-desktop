@@ -40,3 +40,19 @@ Boundaries replaced for this test:
 - Mermaid diagrams use explicit SVG test doubles. Real Mermaid layout, clipping, page aesthetics and signed sandbox behavior still require browser/installed-app checks. Text extraction does not prove visual quality or PDF/A compliance.
 
 The native bridge is ignored in ordinary `cargo test`; run it through `test:publication`, which supplies fresh request data. Existing native visual-regression tests remain separate.
+
+## 4. Lean-verified publication boundary
+
+```sh
+npm run verify:publication-core
+```
+
+This command builds the pinned Lean 4 project, checks its proofs and CLI boundary tests, then runs the Rust Typst writer contract tests. It requires Elan/Lean and Rust; it does not require Poppler or compile the sample book PDF.
+
+The shared fixtures under `packages/asciidoc-typst/fixtures/` compare both implementations at their boundary:
+
+- `label-encoding.json` keeps Rust and Lean user-label encoders byte-for-byte consistent, including Unicode and reserved prefixes.
+- `publication-flow.json` checks one complete SafeDocument publication sequence.
+- `publication-flow-cases.json` covers repeated front matter, appendix transitions, ordinary intervening blocks, back matter, part and preface roles.
+
+Lean verifies the closed SafeDocument node vocabulary, required variant shapes and placement, global ID/reference invariants, label namespaces, and logical publication actions. Rust tests independently observe the emitted Typst commands. This is a conformance boundary, not a formal proof of the Rust compiler or the Typst engine. `.github/workflows/publication-verification.yml` runs the same command for relevant pull requests and pushes.
