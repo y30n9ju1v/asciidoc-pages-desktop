@@ -54,4 +54,26 @@ See <<chapter>>.
       stderr: expect.stringContaining('verification failed: SafeDocument contains 1 error diagnostic(s)'),
     });
   });
+
+  it('extracts front matter, chapter, and appendix flow from real parser output', async () => {
+    const { stdout } = await verifyWithLean(`= Publication flow
+
+[frontmatter]
+.Foreword
+--
+Front text.
+--
+
+== Chapter
+
+Body text.
+
+[appendix]
+== Supplement
+
+Appendix text.
+`);
+
+    expect(stdout).toContain('flow: frontMatter,chapter,appendix');
+  });
 });
