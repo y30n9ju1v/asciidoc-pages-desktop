@@ -12,15 +12,19 @@ const run = promisify(execFile);
 const LEAN_PROJECT = resolve(process.cwd(), 'packages/asciidoc-typst/lean');
 const enabled = process.env.RUN_LEAN_VERIFICATION === '1';
 
+function runLean(args: string[]): Promise<{ stdout: string; stderr: string }> {
+  return run('lake', ['exe', 'safeDocumentVerify', ...args], {
+    cwd: LEAN_PROJECT,
+    timeout: 120_000,
+  });
+}
+
 async function verifyJsonWithLean(document: unknown): Promise<{ stdout: string; stderr: string }> {
   const directory = await mkdtemp(join(tmpdir(), 'asciidoc-typst-lean-'));
   const path = join(directory, 'safe-document.json');
   try {
     await writeFile(path, JSON.stringify(document), 'utf8');
-    return await run('lake', ['exe', 'safeDocumentVerify', path], {
-      cwd: LEAN_PROJECT,
-      timeout: 120_000,
-    });
+    return await runLean([path]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -30,13 +34,6 @@ async function verifyWithLean(source: string): Promise<{ stdout: string; stderr:
   const result = await renderAsciidoc(source);
   expect(result.safeDocument).toBeDefined();
   return verifyJsonWithLean(result.safeDocument);
-}
-
-async function verifyPathWithLean(path: string): Promise<{ stdout: string; stderr: string }> {
-  return run('lake', ['exe', 'safeDocumentVerify', path], {
-    cwd: LEAN_PROJECT,
-    timeout: 120_000,
-  });
 }
 
 const FLOW_EVENTS = ['frontMatter', 'backMatter', 'chapter', 'appendix', 'part', 'preface', 'other'] as const;
@@ -52,18 +49,29 @@ function generatedFlowCases(count: number): string[][] {
   );
 }
 
-function expectedFlowActions(events: string[]): string[] {
+function pageNumberAction(event: string, inFrontMatter: boolean): string | undefined {
+  if (event === 'frontMatter' && !inFrontMatter) return 'romanPages';
+  if (event !== 'frontMatter' && inFrontMatter) return 'arabicPages';
+  return undefined;
+}
+
+function headingNumberAction(event: string, inAppendix: boolean): string | undefined {
+  if (event === 'appendix' && !inAppendix) return 'appendixHeadings';
+  if (event === 'chapter' && inAppendix) return 'decimalHeadings';
+  return undefined;
+}
+
+function expectedFlowActions(events: readonly string[]): string[] {
   let inFrontMatter = false;
   let inAppendix = false;
   const actions: string[] = [];
   for (const event of events) {
-    if (event === 'frontMatter' && !inFrontMatter) actions.push('romanPages');
-    else if (event !== 'frontMatter' && inFrontMatter) actions.push('arabicPages');
-    if (event === 'appendix' && !inAppendix) actions.push('appendixHeadings');
-    else if (event === 'chapter' && inAppendix) actions.push('decimalHeadings');
+    const pageAction = pageNumberAction(event, inFrontMatter);
+    const headingAction = headingNumberAction(event, inAppendix);
+    if (pageAction) actions.push(pageAction);
+    if (headingAction) actions.push(headingAction);
     inFrontMatter = event === 'frontMatter';
-    if (event === 'appendix') inAppendix = true;
-    else if (event === 'chapter') inAppendix = false;
+    if (event === 'appendix' || event === 'chapter') inAppendix = event === 'appendix';
   }
   return actions;
 }
@@ -374,7 +382,7 @@ Appendix text.
 
   it('shares the publication-flow fixture with the Rust Typst writer', async () => {
     const fixture = resolve(process.cwd(), 'packages/asciidoc-typst/fixtures/publication-flow.json');
-    const { stdout } = await verifyPathWithLean(fixture);
+    const { stdout } = await runLean([fixture]);
 
     expect(stdout).toContain('flow: frontMatter,chapter,appendix,other,chapter');
     expect(stdout).toContain('actions: romanPages,arabicPages,appendixHeadings,decimalHeadings');
@@ -387,10 +395,7 @@ Appendix text.
     };
 
     for (const labelCase of fixture.cases) {
-      const { stdout } = await run('lake', ['exe', 'safeDocumentVerify', '--label', labelCase.id], {
-        cwd: LEAN_PROJECT,
-        timeout: 120_000,
-      });
+      const { stdout } = await runLean(['--label', labelCase.id]);
       expect(stdout.trim()).toBe(labelCase.label);
     }
   });
@@ -435,10 +440,7 @@ Appendix text.
 
   it('matches deterministic generated publication-flow properties', async () => {
     for (const events of generatedFlowCases(64)) {
-      const { stdout } = await run('lake', ['exe', 'safeDocumentVerify', '--flow', events.join(',')], {
-        cwd: LEAN_PROJECT,
-        timeout: 120_000,
-      });
+      const { stdout } = await runLean(['--flow', events.join(',')]);
       expect(stdout.trim(), events.join(' → ')).toBe(expectedFlowActions(events).join(','));
     }
   }, 30_000);
@@ -456,10 +458,7 @@ Appendix text.
     expect([...SAFE_INLINE_TYPES]).toEqual(contract.inlineTypes);
     expect([...SAFE_SECTION_ROLES]).toEqual(contract.sectionRoles);
 
-    const { stdout } = await run('lake', ['exe', 'safeDocumentVerify', '--vocabulary'], {
-      cwd: LEAN_PROJECT,
-      timeout: 120_000,
-    });
+    const { stdout } = await runLean(['--vocabulary']);
     expect(stdout.trim().split('\n')).toEqual([
       `blocks:${contract.blockTypes.join(',')}`,
       `inlines:${contract.inlineTypes.join(',')}`,
