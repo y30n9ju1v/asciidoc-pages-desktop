@@ -37,6 +37,35 @@ async function verifyPathWithLean(path: string): Promise<{ stdout: string; stder
   });
 }
 
+const FLOW_EVENTS = ['frontMatter', 'backMatter', 'chapter', 'appendix', 'part', 'preface', 'other'] as const;
+
+function generatedFlowCases(count: number): string[][] {
+  let state = 0x5eed1234;
+  const next = () => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return state;
+  };
+  return Array.from({ length: count }, () =>
+    Array.from({ length: next() % 11 }, () => FLOW_EVENTS[next() % FLOW_EVENTS.length]),
+  );
+}
+
+function expectedFlowActions(events: string[]): string[] {
+  let inFrontMatter = false;
+  let inAppendix = false;
+  const actions: string[] = [];
+  for (const event of events) {
+    if (event === 'frontMatter' && !inFrontMatter) actions.push('romanPages');
+    else if (event !== 'frontMatter' && inFrontMatter) actions.push('arabicPages');
+    if (event === 'appendix' && !inAppendix) actions.push('appendixHeadings');
+    else if (event === 'chapter' && inAppendix) actions.push('decimalHeadings');
+    inFrontMatter = event === 'frontMatter';
+    if (event === 'appendix') inAppendix = true;
+    else if (event === 'chapter') inAppendix = false;
+  }
+  return actions;
+}
+
 describe.skipIf(!enabled)('Lean SafeDocument verification boundary', () => {
   it('accepts a SafeDocument produced by the real Asciidoctor normalization path', async () => {
     const { stdout } = await verifyWithLean(`= Verified book
@@ -74,7 +103,7 @@ See <<chapter>>.
         blocks: [{ type: 'rawTypst', value: '#evil()' }],
       }),
     ).rejects.toMatchObject({
-      stderr: expect.stringContaining('verification failed: SafeDocument contains 1 unsupported typed object(s)'),
+      stderr: expect.stringContaining('verification failed: SafeDocument contains an invalid'),
     });
   });
 
@@ -88,7 +117,7 @@ See <<chapter>>.
         blocks: [{ type: 'paragraph', inlines: [], location: { line: 1 } }],
       }),
     ).rejects.toMatchObject({
-      stderr: expect.stringContaining('malformed or misplaced typed object(s)'),
+      stderr: expect.stringContaining('SafeDocument contains an invalid'),
     });
     await expect(
       verifyJsonWithLean({
@@ -98,8 +127,89 @@ See <<chapter>>.
         blocks: [{ type: 'text', value: 'inline at block position' }],
       }),
     ).rejects.toMatchObject({
-      stderr: expect.stringContaining('malformed or misplaced typed object(s)'),
+      stderr: expect.stringContaining('SafeDocument contains an invalid'),
     });
+  });
+
+  it('accepts nested block and inline variants from the real normalizer', async () => {
+    const { stdout } = await verifyWithLean(`= Complete schema
+
+== Chapter
+
+A *strong* and _emphasized_ paragraph with footnote:[a note].
+
+* first item
+** nested item
+
+Term:: Description with \`code\`.
+
+[source,typescript]
+----
+const value = 1;
+----
+
+NOTE: An admonition.
+
+[quote, Author, Work]
+____
+Quoted paragraph.
+____
+
+|===
+|Column A |Column B
+
+|Cell A
+|Cell B
+|===
+`);
+
+    expect(stdout).toMatch(/^verified: \d+ blocks, \d+ inlines, \d+ IDs/m);
+  });
+
+  it('rejects invalid nested values and closed enum violations', async () => {
+    const location = { line: 1 };
+    const documents = [
+      {
+        type: 'section',
+        id: null,
+        title: 'Invalid role',
+        level: 1,
+        sectionRole: 'rawTypst',
+        location,
+        blocks: [],
+      },
+      {
+        type: 'paragraph',
+        text: 'Invalid asset',
+        location,
+        inlines: [{ type: 'inlineImage', asset: { kind: 'file', path: '/tmp/a' }, alt: 'a' }],
+      },
+      {
+        type: 'list',
+        ordered: false,
+        location,
+        items: [{ text: 'item', inlines: [], blocks: [], checked: 'yes', location }],
+      },
+      {
+        type: 'table',
+        rows: [[{ text: 'cell', inlines: [], colspan: 0 }]],
+        hasHeader: false,
+        location,
+      },
+    ];
+
+    for (const block of documents) {
+      await expect(
+        verifyJsonWithLean({
+          version: 4,
+          metadata: { title: 'Invalid nested value', author: '', language: 'en' },
+          diagnostics: [],
+          blocks: [block],
+        }),
+      ).rejects.toMatchObject({
+        stderr: expect.stringContaining('SafeDocument contains an invalid'),
+      });
+    }
   });
 
   it('extracts front matter, chapter, and appendix flow from real parser output', async () => {
@@ -184,4 +294,14 @@ Appendix text.
       expect(stdout, flowCase.name).toContain(`actions: ${flowCase.actions.join(',')}`);
     }
   });
+
+  it('matches deterministic generated publication-flow properties', async () => {
+    for (const events of generatedFlowCases(64)) {
+      const { stdout } = await run('lake', ['exe', 'safeDocumentVerify', '--flow', events.join(',')], {
+        cwd: LEAN_PROJECT,
+        timeout: 120_000,
+      });
+      expect(stdout.trim(), events.join(' → ')).toBe(expectedFlowActions(events).join(','));
+    }
+  }, 30_000);
 });
