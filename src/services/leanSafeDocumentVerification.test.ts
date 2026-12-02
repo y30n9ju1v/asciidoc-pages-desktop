@@ -7,7 +7,15 @@ import { describe, expect, it } from 'vitest';
 import { SAFE_BLOCK_TYPES, SAFE_SECTION_ROLES } from '../../packages/asciidoc-typst/typescript/src/safeDocument';
 import { SAFE_INLINE_TYPES } from '../../packages/asciidoc-typst/typescript/src/safeInline';
 import { renderAsciidoc } from './asciidocService';
-import { collectAssetReferences, collectDiagramCodes, diagramAssetPath } from './pdfPublicationRequest';
+import { createBibliographyEntry } from './bibliographyService';
+import { getPageSize } from './pageSizeService';
+import {
+  collectAssetReferences,
+  collectDiagramCodes,
+  diagramAssetPath,
+  type PdfPublicationRequest,
+} from './pdfPublicationRequest';
+import { getPublishTemplate } from './publishTemplateService';
 import { normalizeSafeDocument, type ParsedAsciidocNode, type SafeBlock } from './safeDocument';
 
 const run = promisify(execFile);
@@ -544,39 +552,44 @@ graph TD
         .map((asset) => asset.relativePath),
       ...collectDiagramCodes(document).map(diagramAssetPath),
     ];
-    const envelope = {
+    const request = {
       document,
-      options: {
-        pageSize: 'A4',
-        template: 'book-serif',
+      template: getPublishTemplate('manuscript'),
+      pageSize: getPageSize('A4'),
+      cover: {
+        title: 'Verified publication',
+        subtitle: '',
+        author: '',
+        publisher: '',
+        frontImagePath: '',
+        backImagePath: '',
+      },
+      publication: {
         tocDepth: 3,
         figureCaption: 'Figure',
         tableCaption: 'Table',
         exampleCaption: 'Example',
-        headingNumbering: true,
-        chapterStartsOnNewPage: true,
-        facingPages: false,
-        pdfA: true,
       },
-      bibliographyKeys: ['source'],
-      coverAssetPaths: [],
-      assetPaths,
-    };
+      bibliography: [createBibliographyEntry('source')],
+      assets: assetPaths.map((path) => ({ path, resolvedPath: `/verified/${path}`, mediaType: 'image/svg+xml' })),
+      pdfA: true,
+      documentRoot: '/verified',
+    } satisfies PdfPublicationRequest;
 
-    await expect(verifyPublicationWithLean(envelope)).resolves.toMatchObject({
+    await expect(verifyPublicationWithLean(request)).resolves.toMatchObject({
       stdout: expect.stringContaining('verified publication:'),
     });
-    await expect(verifyPublicationWithLean({ ...envelope, bibliographyKeys: [] })).rejects.toMatchObject({
+    await expect(verifyPublicationWithLean({ ...request, bibliography: [] })).rejects.toMatchObject({
       stderr: expect.stringContaining('unresolved citation'),
     });
-    await expect(verifyPublicationWithLean({ ...envelope, assetPaths: [] })).rejects.toMatchObject({
+    await expect(verifyPublicationWithLean({ ...request, assets: [] })).rejects.toMatchObject({
       stderr: expect.stringContaining('asset manifest is not closed'),
     });
     await expect(
-      verifyPublicationWithLean({ ...envelope, options: { ...envelope.options, tocDepth: 7 } }),
+      verifyPublicationWithLean({ ...request, publication: { ...request.publication, tocDepth: 7 } }),
     ).rejects.toMatchObject({ stderr: expect.stringContaining('TOC depth') });
     await expect(
-      verifyPublicationWithLean({ ...envelope, options: { ...envelope.options, pageSize: 'Ledger' } }),
+      verifyPublicationWithLean({ ...request, pageSize: { ...request.pageSize, id: 'Ledger' } }),
     ).rejects.toMatchObject({ stderr: expect.stringContaining('pageSize') });
   });
 });
