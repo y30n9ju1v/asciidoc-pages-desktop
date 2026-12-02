@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
+import { SAFE_BLOCK_TYPES, SAFE_SECTION_ROLES } from '../../packages/asciidoc-typst/typescript/src/safeDocument';
+import { SAFE_INLINE_TYPES } from '../../packages/asciidoc-typst/typescript/src/safeInline';
 import { renderAsciidoc } from './asciidocService';
 
 const run = promisify(execFile);
@@ -170,6 +172,21 @@ ____
     const location = { line: 1 };
     const documents = [
       {
+        type: 'paragraph',
+        text: 'Unexpected executable field',
+        inlines: [],
+        location,
+        rawTypst: '#evil()',
+      },
+      {
+        type: 'section',
+        id: 'invalid id',
+        title: 'Invalid ID',
+        level: 1,
+        location,
+        blocks: [],
+      },
+      {
         type: 'section',
         id: null,
         title: 'Invalid role',
@@ -179,10 +196,50 @@ ____
         blocks: [],
       },
       {
+        type: 'section',
+        id: null,
+        title: 'Invalid level',
+        level: 9,
+        location,
+        blocks: [],
+      },
+      {
         type: 'paragraph',
         text: 'Invalid asset',
         location,
         inlines: [{ type: 'inlineImage', asset: { kind: 'file', path: '/tmp/a' }, alt: 'a' }],
+      },
+      {
+        type: 'paragraph',
+        text: 'Traversal asset',
+        location,
+        inlines: [
+          {
+            type: 'inlineImage',
+            asset: { kind: 'document-relative', relativePath: '../secret.png' },
+            alt: 'a',
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        text: 'Unsafe link',
+        location,
+        inlines: [
+          {
+            type: 'link',
+            target: 'javascript:alert(1)',
+            children: [],
+            isWikilink: false,
+            isUnresolvedWikilink: false,
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        text: 'Invalid citation',
+        location,
+        inlines: [{ type: 'citation', key: 'invalid key' }],
       },
       {
         type: 'list',
@@ -194,6 +251,25 @@ ____
         type: 'table',
         rows: [[{ text: 'cell', inlines: [], colspan: 0 }]],
         hasHeader: false,
+        location,
+      },
+      {
+        type: 'table',
+        rows: [
+          [
+            { text: 'a', inlines: [] },
+            { text: 'b', inlines: [] },
+          ],
+        ],
+        hasHeader: false,
+        columnWidths: [1],
+        location,
+      },
+      {
+        type: 'code',
+        language: null,
+        code: 'value',
+        callouts: [{ number: 2, text: 'second', inlines: [] }],
         location,
       },
     ];
@@ -208,6 +284,68 @@ ____
         }),
       ).rejects.toMatchObject({
         stderr: expect.stringContaining('SafeDocument contains an invalid'),
+      });
+    }
+  });
+
+  it('rejects excessive inline and total JSON nesting', async () => {
+    const metadata = { title: 'Too deep', author: '', language: 'en' };
+    const location = { line: 1 };
+    let inline: Record<string, unknown> = { type: 'text', value: 'deep' };
+    for (let depth = 0; depth < 6; depth += 1) {
+      inline = { type: 'strong', children: [inline] };
+    }
+    await expect(
+      verifyJsonWithLean({
+        version: 4,
+        metadata,
+        diagnostics: [],
+        blocks: [{ type: 'paragraph', text: 'deep', inlines: [inline], location }],
+      }),
+    ).rejects.toMatchObject({
+      stderr: expect.stringContaining('inline nesting limit'),
+    });
+
+    let block: Record<string, unknown> = {
+      type: 'paragraph',
+      text: 'deep',
+      inlines: [],
+      location,
+    };
+    for (let depth = 0; depth < 40; depth += 1) {
+      block = { type: 'container', kind: 'open', title: null, blocks: [block], location };
+    }
+    await expect(verifyJsonWithLean({ version: 4, metadata, diagnostics: [], blocks: [block] })).rejects.toMatchObject({
+      stderr: expect.stringContaining('JSON nesting limit'),
+    });
+  });
+
+  it('rejects publication-part order that moves backward', async () => {
+    const location = { line: 1 };
+    const metadata = { title: 'Invalid order', author: '', language: 'en' };
+    const chapter = {
+      type: 'section',
+      id: null,
+      title: 'Chapter',
+      level: 1,
+      location,
+      blocks: [],
+    };
+    const frontMatter = {
+      type: 'documentPart',
+      kind: 'frontMatter',
+      title: null,
+      location,
+      blocks: [],
+    };
+    const backMatter = { ...frontMatter, kind: 'backMatter' };
+
+    for (const blocks of [
+      [chapter, frontMatter],
+      [backMatter, chapter],
+    ]) {
+      await expect(verifyJsonWithLean({ version: 4, metadata, diagnostics: [], blocks })).rejects.toMatchObject({
+        stderr: expect.stringContaining('invalid publication-part order'),
       });
     }
   });
@@ -304,4 +442,30 @@ Appendix text.
       expect(stdout.trim(), events.join(' → ')).toBe(expectedFlowActions(events).join(','));
     }
   }, 30_000);
+
+  it('keeps TypeScript and Lean vocabularies aligned with the neutral contract', async () => {
+    const fixturePath = resolve(process.cwd(), 'packages/asciidoc-typst/fixtures/safe-document-contract.json');
+    const contract = JSON.parse(await readFile(fixturePath, 'utf8')) as {
+      versions: number[];
+      blockTypes: string[];
+      inlineTypes: string[];
+      sectionRoles: string[];
+      flowEvents: string[];
+    };
+    expect([...SAFE_BLOCK_TYPES]).toEqual(contract.blockTypes);
+    expect([...SAFE_INLINE_TYPES]).toEqual(contract.inlineTypes);
+    expect([...SAFE_SECTION_ROLES]).toEqual(contract.sectionRoles);
+
+    const { stdout } = await run('lake', ['exe', 'safeDocumentVerify', '--vocabulary'], {
+      cwd: LEAN_PROJECT,
+      timeout: 120_000,
+    });
+    expect(stdout.trim().split('\n')).toEqual([
+      `blocks:${contract.blockTypes.join(',')}`,
+      `inlines:${contract.inlineTypes.join(',')}`,
+      `versions:${contract.versions.join(',')}`,
+      `roles:${contract.sectionRoles.join(',')}`,
+      `flow:${contract.flowEvents.join(',')}`,
+    ]);
+  });
 });
