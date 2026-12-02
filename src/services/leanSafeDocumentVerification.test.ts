@@ -546,6 +546,18 @@ graph TD
     ];
     const envelope = {
       document,
+      options: {
+        pageSize: 'A4',
+        template: 'book-serif',
+        tocDepth: 3,
+        figureCaption: 'Figure',
+        tableCaption: 'Table',
+        exampleCaption: 'Example',
+        headingNumbering: true,
+        chapterStartsOnNewPage: true,
+        facingPages: false,
+        pdfA: true,
+      },
       bibliographyKeys: ['source'],
       coverAssetPaths: [],
       assetPaths,
@@ -560,5 +572,11 @@ graph TD
     await expect(verifyPublicationWithLean({ ...envelope, assetPaths: [] })).rejects.toMatchObject({
       stderr: expect.stringContaining('asset manifest is not closed'),
     });
+    await expect(
+      verifyPublicationWithLean({ ...envelope, options: { ...envelope.options, tocDepth: 7 } }),
+    ).rejects.toMatchObject({ stderr: expect.stringContaining('TOC depth') });
+    await expect(
+      verifyPublicationWithLean({ ...envelope, options: { ...envelope.options, pageSize: 'Ledger' } }),
+    ).rejects.toMatchObject({ stderr: expect.stringContaining('pageSize') });
   });
 });
