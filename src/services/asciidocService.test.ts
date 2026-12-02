@@ -212,4 +212,30 @@ Inline image:icon.png[Icon] and E=mc^2^ and H~2~O and #highlighted# text.
     // stopped producing a PDF.
     expect(findBrokenCrossReferences(result.safeDocument)).toEqual([]);
   });
+
+  it('preserves [literal] pageref, escaped unsafe image macros, escaped stem brackets, and preamble frontmatter through real Asciidoctor', async () => {
+    const result = await renderAsciidoc(`= Book
+
+[frontmatter]
+.Foreword
+--
+Front text.
+--
+
+== Chapter
+
+Docs: \\image:../secret.png[example] and \\pageref:missing[] and Value stem:[a_{[i\\]}].
+
+[literal]
+  pageref:missing[]
+`);
+
+    expect(result.safeDocument?.diagnostics).toEqual([]);
+    const serialized = JSON.stringify(result.safeDocument?.blocks);
+    expect(serialized).toContain('"kind":"preamble"');
+    expect(serialized).toContain('"kind":"frontMatter"');
+    expect(serialized).toContain('"tex":"a_{[i]}"');
+    expect(serialized).toContain('pageref:missing[]');
+    expect(serialized).not.toContain('asciidocstudiopagerefmarker-');
+  });
 });

@@ -2053,4 +2053,48 @@ mod tests {
             pdf.len()
         );
     }
+
+    #[test]
+    fn compiles_user_ids_colliding_with_internal_index_and_endnote_labels() {
+        let document = SafeDocument {
+            blocks: vec![
+                SafeBlock::Section {
+                    id: Some("idx-1".into()),
+                    title: "Chapter".into(),
+                    level: 1,
+                    section_role: None,
+                    location: SafeSourceLocation { line: Some(3) },
+                    blocks: vec![SafeBlock::Paragraph {
+                        text: "term".into(),
+                        inlines: vec![
+                            SafeInline::IndexTerm {
+                                primary: "term".into(),
+                                secondary: None,
+                                visible: true,
+                            },
+                            SafeInline::Endnote {
+                                children: vec![SafeInline::Text {
+                                    value: "note text".into(),
+                                }],
+                            },
+                        ],
+                        location: SafeSourceLocation { line: Some(5) },
+                    }],
+                },
+                SafeBlock::Section {
+                    id: Some("endnote-1".into()),
+                    title: "Second".into(),
+                    level: 1,
+                    section_role: None,
+                    location: SafeSourceLocation { line: Some(7) },
+                    blocks: vec![],
+                },
+            ],
+            ..minimal_document()
+        };
+
+        let pdf = compile(request(document, vec![], false))
+            .expect("user ids colliding with idx-1/endnote-1 must still compile");
+        assert!(pdf.starts_with(b"%PDF-"));
+    }
 }

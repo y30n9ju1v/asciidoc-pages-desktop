@@ -11,10 +11,9 @@ import type { ThemeInput } from './themeService';
 import type { PublicationStyleOption } from './publicationStyleService';
 import { dirnameOf } from './pathSafety';
 import { chooseExportFile } from './publicationDialogAdapter';
-import { collectAssetReferences, loadPublicationAssets, type PdfPublicationRequest } from './pdfPublicationRequest';
+import type { PdfPublicationRequest } from './pdfPublicationRequest';
 import {
-  collectDiagramAssets,
-  coverAssetReferences,
+  collectPublicationAssets,
   createBibliography,
   createPdfCover,
   describeExportError,
@@ -162,11 +161,7 @@ export async function exportToPdf(
     if (!filePath) return { success: false, errorLine: null };
 
     onPhaseChange?.('loading-assets');
-    const imageAssets = loadPublicationAssets(
-      [...collectAssetReferences(document), ...coverAssetReferences(docMeta)],
-      docPath,
-    );
-    const diagramAssets = await collectDiagramAssets(document, themeId, imageAssets.length);
+    const assets = await collectPublicationAssets(document, docMeta, docPath, themeId);
 
     if (signal?.aborted) return { success: false, errorLine: null };
 
@@ -176,7 +171,7 @@ export async function exportToPdf(
       pageSize: getPageSize(pageSizeId),
       cover: createPdfCover(document, docMeta, bookMetadata),
       publication: publicationOptionsFromMeta(docMeta),
-      assets: [...imageAssets, ...diagramAssets],
+      assets,
       bibliography: createBibliography(bookMetadata),
       pdfA,
       documentRoot: docPath ? dirnameOf(docPath) : null,

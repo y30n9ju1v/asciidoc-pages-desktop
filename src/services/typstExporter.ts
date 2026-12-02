@@ -10,11 +10,10 @@ import { getPageSize, type PageSizeId } from './pageSizeService';
 import type { ThemeInput } from './themeService';
 import type { PublicationStyleOption } from './publicationStyleService';
 import { dirnameOf, resolveWithinRoot } from './pathSafety';
-import { collectAssetReferences, loadPublicationAssets, type PdfPublicationRequest } from './pdfPublicationRequest';
+import type { PdfPublicationRequest } from './pdfPublicationRequest';
 import { chooseExportDirectory } from './publicationDialogAdapter';
 import {
-  collectDiagramAssets,
-  coverAssetReferences,
+  collectPublicationAssets,
   createBibliography,
   createPdfCover,
   describeExportError,
@@ -65,12 +64,7 @@ export async function exportToTypst(
     const destinationFolder = await chooseExportDirectory();
     if (!destinationFolder) return false;
 
-    const imageAssets = loadPublicationAssets(
-      [...collectAssetReferences(document), ...coverAssetReferences(docMeta)],
-      docPath,
-    );
-    const diagramAssets = await collectDiagramAssets(document, themeId, imageAssets.length);
-    const assets = [...imageAssets, ...diagramAssets];
+    const assets = await collectPublicationAssets(document, docMeta, docPath, themeId);
 
     const request: PdfPublicationRequest = {
       document,

@@ -9,8 +9,10 @@ import type { ThemeInput } from './themeService';
 import { renderMermaidToSvgString } from './mermaidRenderer';
 import { dirnameOf } from './pathSafety';
 import {
+  collectAssetReferences,
   collectDiagramCodes,
   diagramAssetPath,
+  loadPublicationAssets,
   type PdfCover,
   type PdfPublicationOptions,
   type TypstAsset,
@@ -213,4 +215,21 @@ export async function collectDiagramAssets(
     assets.push({ path: relativePath, resolvedPath, mediaType: 'image/svg+xml' });
   }
   return assets;
+}
+
+/** Loads image and cover assets first, then renders deduplicated Mermaid
+ * diagrams against the remaining shared asset budget so PDF preview, PDF
+ * export, and Typst export enforce the exact same 500-asset cap up front. */
+export async function collectPublicationAssets(
+  document: SafeDocument,
+  docMeta: AsciidocDocMeta,
+  docPath: string | null,
+  themeId: ThemeInput,
+): Promise<TypstAsset[]> {
+  const imageAssets = loadPublicationAssets(
+    [...collectAssetReferences(document), ...coverAssetReferences(docMeta)],
+    docPath,
+  );
+  const diagramAssets = await collectDiagramAssets(document, themeId, imageAssets.length);
+  return [...imageAssets, ...diagramAssets];
 }

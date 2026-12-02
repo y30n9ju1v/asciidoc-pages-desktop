@@ -1,11 +1,11 @@
 import type { AsciidocRenderResult } from './asciidocService';
 import type { BookMetadata } from './bookProjectService';
-import { collectAssetReferences, loadPublicationAssets, type TypstAsset } from './pdfPublicationRequest';
+import type { TypstAsset } from './pdfPublicationRequest';
 import type { PageSizeId } from './pageSizeService';
 import type { PublishTemplateId } from './publishTemplateService';
 import type { ThemeInput } from './themeService';
 import type { PublicationStyleOption } from './publicationStyleService';
-import { collectDiagramAssets, coverAssetReferences } from './typstPublishing';
+import { collectPublicationAssets } from './typstPublishing';
 import { compileTypstPreviewPdf } from './typstPreviewCompilerAdapter';
 import { buildTypstPreviewRequest } from './typstPreviewRequest';
 import { measurePreviewStage } from './previewPerformance';
@@ -16,14 +16,7 @@ async function collectPreviewAssets(
   themeId: ThemeInput,
 ): Promise<TypstAsset[]> {
   if (!renderResult.safeDocument) throw new Error('The document is not ready to preview yet.');
-  const document = renderResult.safeDocument;
-  return [
-    ...loadPublicationAssets(
-      [...collectAssetReferences(document), ...coverAssetReferences(renderResult.meta)],
-      docPath,
-    ),
-    ...(await collectDiagramAssets(document, themeId)),
-  ];
+  return collectPublicationAssets(renderResult.safeDocument, renderResult.meta, docPath, themeId);
 }
 
 /** Builds the exact request used for PDF publishing, but retains the result
