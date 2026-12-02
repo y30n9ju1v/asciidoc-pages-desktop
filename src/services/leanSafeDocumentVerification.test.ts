@@ -159,13 +159,16 @@ Appendix text.
         if (event === 'frontMatter') {
           return { type: 'documentPart', kind: 'frontMatter', title: null, location, blocks: [] };
         }
-        if (event === 'chapter' || event === 'appendix') {
+        if (event === 'backMatter') {
+          return { type: 'documentPart', kind: 'backMatter', title: null, location, blocks: [] };
+        }
+        if (['chapter', 'appendix', 'part', 'preface'].includes(event)) {
           return {
             type: 'section',
             id: `section-${index}`,
             title: event,
             level: 1,
-            ...(event === 'appendix' ? { sectionRole: 'appendix' } : {}),
+            ...(event === 'chapter' ? {} : { sectionRole: event }),
             location,
             blocks: [],
           };
