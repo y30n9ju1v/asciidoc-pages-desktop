@@ -8,6 +8,7 @@ import { SAFE_BLOCK_TYPES, SAFE_SECTION_ROLES } from '../../packages/asciidoc-ty
 import { SAFE_INLINE_TYPES } from '../../packages/asciidoc-typst/typescript/src/safeInline';
 import { renderAsciidoc } from './asciidocService';
 import { collectAssetReferences, collectDiagramCodes, diagramAssetPath } from './pdfPublicationRequest';
+import { normalizeSafeDocument, type ParsedAsciidocNode, type SafeBlock } from './safeDocument';
 
 const run = promisify(execFile);
 const LEAN_PROJECT = resolve(process.cwd(), 'packages/asciidoc-typst/lean');
@@ -86,6 +87,30 @@ function expectedFlowActions(events: readonly string[]): string[] {
     if (event === 'appendix' || event === 'chapter') inAppendix = event === 'appendix';
   }
   return actions;
+}
+
+function normalizationSummary(block: SafeBlock): unknown {
+  switch (block.type) {
+    case 'section':
+      return {
+        type: block.type,
+        id: block.id,
+        title: block.title,
+        level: block.level,
+        blocks: block.blocks.map(normalizationSummary),
+      };
+    case 'paragraph':
+      return { type: block.type, text: block.text };
+    case 'image':
+      if (block.asset.kind !== 'document-relative') throw new Error('fixture image must be document-relative');
+      return { type: block.type, path: block.asset.relativePath, alt: block.alt };
+    case 'code':
+      return { type: block.type, language: block.language, code: block.code };
+    case 'diagram':
+      return { type: block.type, code: block.code };
+    default:
+      throw new Error(`unsupported normalization fixture block: ${block.type}`);
+  }
 }
 
 describe.skipIf(!enabled)('Lean SafeDocument verification boundary', () => {
@@ -478,6 +503,25 @@ Appendix text.
       `roles:${contract.sectionRoles.join(',')}`,
       `flow:${contract.flowEvents.join(',')}`,
     ]);
+  });
+
+  it('matches the shared parser-AST normalization corpus', async () => {
+    const fixturePath = resolve(process.cwd(), 'packages/asciidoc-typst/fixtures/normalization-cases.json');
+    const fixture = JSON.parse(await readFile(fixturePath, 'utf8')) as {
+      cases: Array<{ name: string; ast: ParsedAsciidocNode; expected: unknown }>;
+    };
+
+    for (const testCase of fixture.cases) {
+      const document = normalizeSafeDocument(
+        { context: 'document', blocks: [testCase.ast] },
+        { title: testCase.name, author: '', language: 'en' },
+      );
+      expect(document.diagnostics, testCase.name).toEqual([]);
+      expect(normalizationSummary(document.blocks[0]), testCase.name).toEqual(testCase.expected);
+    }
+
+    const { stdout } = await runLean(['--normalization-cases', fixturePath]);
+    expect(stdout.trim()).toBe(`verified normalization cases: ${fixture.cases.length}`);
   });
 
   it('verifies the document, bibliography, assets, and plan as one publication request', async () => {
