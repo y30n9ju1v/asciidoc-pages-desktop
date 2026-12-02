@@ -27,6 +27,13 @@ async function verifyWithLean(source: string): Promise<{ stdout: string; stderr:
   }
 }
 
+async function verifyPathWithLean(path: string): Promise<{ stdout: string; stderr: string }> {
+  return run('lake', ['exe', 'safeDocumentVerify', path], {
+    cwd: LEAN_PROJECT,
+    timeout: 120_000,
+  });
+}
+
 describe.skipIf(!enabled)('Lean SafeDocument verification boundary', () => {
   it('accepts a SafeDocument produced by the real Asciidoctor normalization path', async () => {
     const { stdout } = await verifyWithLean(`= Verified book
@@ -75,5 +82,12 @@ Appendix text.
 `);
 
     expect(stdout).toContain('flow: frontMatter,chapter,appendix');
+  });
+
+  it('shares the publication-flow fixture with the Rust Typst writer', async () => {
+    const fixture = resolve(process.cwd(), 'packages/asciidoc-typst/fixtures/publication-flow.json');
+    const { stdout } = await verifyPathWithLean(fixture);
+
+    expect(stdout).toContain('flow: frontMatter,chapter,appendix,chapter');
   });
 });
