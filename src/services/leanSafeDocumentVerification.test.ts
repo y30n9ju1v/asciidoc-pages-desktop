@@ -10,14 +10,11 @@ const run = promisify(execFile);
 const LEAN_PROJECT = resolve(process.cwd(), 'packages/asciidoc-typst/lean');
 const enabled = process.env.RUN_LEAN_VERIFICATION === '1';
 
-async function verifyWithLean(source: string): Promise<{ stdout: string; stderr: string }> {
-  const result = await renderAsciidoc(source);
-  expect(result.safeDocument).toBeDefined();
-
+async function verifyJsonWithLean(document: unknown): Promise<{ stdout: string; stderr: string }> {
   const directory = await mkdtemp(join(tmpdir(), 'asciidoc-typst-lean-'));
   const path = join(directory, 'safe-document.json');
   try {
-    await writeFile(path, JSON.stringify(result.safeDocument), 'utf8');
+    await writeFile(path, JSON.stringify(document), 'utf8');
     return await run('lake', ['exe', 'safeDocumentVerify', path], {
       cwd: LEAN_PROJECT,
       timeout: 120_000,
@@ -25,6 +22,12 @@ async function verifyWithLean(source: string): Promise<{ stdout: string; stderr:
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+async function verifyWithLean(source: string): Promise<{ stdout: string; stderr: string }> {
+  const result = await renderAsciidoc(source);
+  expect(result.safeDocument).toBeDefined();
+  return verifyJsonWithLean(result.safeDocument);
 }
 
 async function verifyPathWithLean(path: string): Promise<{ stdout: string; stderr: string }> {
@@ -59,6 +62,19 @@ See <<chapter>>.
 `),
     ).rejects.toMatchObject({
       stderr: expect.stringContaining('verification failed: SafeDocument contains 1 error diagnostic(s)'),
+    });
+  });
+
+  it('rejects typed nodes outside the closed SafeDocument allow-list', async () => {
+    await expect(
+      verifyJsonWithLean({
+        version: 4,
+        metadata: {},
+        diagnostics: [],
+        blocks: [{ type: 'rawTypst', value: '#evil()' }],
+      }),
+    ).rejects.toMatchObject({
+      stderr: expect.stringContaining('verification failed: SafeDocument contains 1 unsupported typed object(s)'),
     });
   });
 
