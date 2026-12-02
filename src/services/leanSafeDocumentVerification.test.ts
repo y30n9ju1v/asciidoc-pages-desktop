@@ -503,7 +503,7 @@ graph TD
     const envelope = {
       document,
       bibliographyKeys: ['source'],
-      additionalAssetPaths: [],
+      coverAssetPaths: [],
       assetPaths,
     };
 
