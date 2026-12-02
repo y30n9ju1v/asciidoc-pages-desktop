@@ -69,12 +69,36 @@ See <<chapter>>.
     await expect(
       verifyJsonWithLean({
         version: 4,
-        metadata: {},
+        metadata: { title: 'Invalid', author: '', language: 'en' },
         diagnostics: [],
         blocks: [{ type: 'rawTypst', value: '#evil()' }],
       }),
     ).rejects.toMatchObject({
       stderr: expect.stringContaining('verification failed: SafeDocument contains 1 unsupported typed object(s)'),
+    });
+  });
+
+  it('rejects malformed and misplaced SafeDocument variants', async () => {
+    const metadata = { title: 'Invalid', author: '', language: 'en' };
+    await expect(
+      verifyJsonWithLean({
+        version: 4,
+        metadata,
+        diagnostics: [],
+        blocks: [{ type: 'paragraph', inlines: [], location: { line: 1 } }],
+      }),
+    ).rejects.toMatchObject({
+      stderr: expect.stringContaining('malformed or misplaced typed object(s)'),
+    });
+    await expect(
+      verifyJsonWithLean({
+        version: 4,
+        metadata,
+        diagnostics: [],
+        blocks: [{ type: 'text', value: 'inline at block position' }],
+      }),
+    ).rejects.toMatchObject({
+      stderr: expect.stringContaining('malformed or misplaced typed object(s)'),
     });
   });
 
