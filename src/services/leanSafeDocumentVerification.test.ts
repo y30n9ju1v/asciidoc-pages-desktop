@@ -89,5 +89,6 @@ Appendix text.
     const { stdout } = await verifyPathWithLean(fixture);
 
     expect(stdout).toContain('flow: frontMatter,chapter,appendix,other,chapter');
+    expect(stdout).toContain('actions: romanPages,arabicPages,appendixHeadings,decimalHeadings');
   });
 });
