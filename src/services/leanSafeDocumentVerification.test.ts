@@ -1,0 +1,57 @@
+import { execFile } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { describe, expect, it } from 'vitest';
+import { renderAsciidoc } from './asciidocService';
+
+const run = promisify(execFile);
+const LEAN_PROJECT = resolve(process.cwd(), 'packages/asciidoc-typst/lean');
+const enabled = process.env.RUN_LEAN_VERIFICATION === '1';
+
+async function verifyWithLean(source: string): Promise<{ stdout: string; stderr: string }> {
+  const result = await renderAsciidoc(source);
+  expect(result.safeDocument).toBeDefined();
+
+  const directory = await mkdtemp(join(tmpdir(), 'asciidoc-typst-lean-'));
+  const path = join(directory, 'safe-document.json');
+  try {
+    await writeFile(path, JSON.stringify(result.safeDocument), 'utf8');
+    return await run('lake', ['exe', 'safeDocumentVerify', path], {
+      cwd: LEAN_PROJECT,
+      timeout: 120_000,
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+describe.skipIf(!enabled)('Lean SafeDocument verification boundary', () => {
+  it('accepts a SafeDocument produced by the real Asciidoctor normalization path', async () => {
+    const { stdout } = await verifyWithLean(`= Verified book
+
+[#chapter]
+== Chapter
+
+See <<chapter>>.
+`);
+
+    expect(stdout).toMatch(/^verified: \d+ blocks, \d+ inlines, 1 IDs/m);
+  });
+
+  it('rejects normalization output carrying a duplicate-ID error', async () => {
+    await expect(
+      verifyWithLean(`= Invalid book
+
+[#duplicate]
+== First
+
+[#duplicate]
+== Second
+`),
+    ).rejects.toMatchObject({
+      stderr: expect.stringContaining('verification failed: SafeDocument contains 1 error diagnostic(s)'),
+    });
+  });
+});
