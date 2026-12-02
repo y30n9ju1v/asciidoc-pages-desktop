@@ -196,12 +196,24 @@ fn is_trusted_document_root<R: tauri::Runtime>(
     app.fs_scope().is_allowed(document_root)
 }
 
+fn assets_too_large_error() -> PublishError {
+    PublishError::new(
+        "assets-too-large",
+        format!(
+            "Publication assets exceed the {}MB limit.",
+            MAX_TOTAL_ASSET_BYTES / (1024 * 1024)
+        ),
+    )
+}
+
 fn load_asset_bytes<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     asset: &TypstAsset,
     document_root: Option<&str>,
     cache_dir: &Path,
+    remaining_bytes: usize,
 ) -> Result<Vec<u8>, PublishError> {
+    use std::io::Read;
     let cache_dir_str = cache_dir.to_string_lossy();
     let within_document = document_root
         .filter(|root| is_trusted_document_root(app, root))
@@ -216,12 +228,40 @@ fn load_asset_bytes<R: tauri::Runtime>(
             ),
         )
     })?;
-    std::fs::read(&verified_path).map_err(|err| {
+    let metadata = std::fs::metadata(&verified_path).map_err(|err| {
+        PublishError::new(
+            "asset-read-failed",
+            format!("Failed to inspect image \"{}\": {err}", asset.path),
+        )
+    })?;
+    if !metadata.is_file() {
+        return Err(PublishError::new(
+            "asset-read-failed",
+            format!("Image \"{}\" is not a regular file.", asset.path),
+        ));
+    }
+    if metadata.len() > remaining_bytes as u64 {
+        return Err(assets_too_large_error());
+    }
+    let file = std::fs::File::open(&verified_path).map_err(|err| {
         PublishError::new(
             "asset-read-failed",
             format!("Failed to read image \"{}\": {err}", asset.path),
         )
-    })
+    })?;
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    file.take((remaining_bytes as u64).saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|err| {
+            PublishError::new(
+                "asset-read-failed",
+                format!("Failed to read image \"{}\": {err}", asset.path),
+            )
+        })?;
+    if bytes.len() > remaining_bytes {
+        return Err(assets_too_large_error());
+    }
+    Ok(bytes)
 }
 
 fn load_assets<R: tauri::Runtime>(
@@ -239,17 +279,12 @@ fn load_assets<R: tauri::Runtime>(
     let mut loaded = Vec::with_capacity(assets.len());
     let mut total_bytes: usize = 0;
     for asset in assets {
-        let bytes = load_asset_bytes(app, asset, document_root, cache_dir)?;
-        total_bytes += bytes.len();
-        if total_bytes > MAX_TOTAL_ASSET_BYTES {
-            return Err(PublishError::new(
-                "assets-too-large",
-                format!(
-                    "Publication assets exceed the {}MB limit.",
-                    MAX_TOTAL_ASSET_BYTES / (1024 * 1024)
-                ),
-            ));
-        }
+        let remaining = MAX_TOTAL_ASSET_BYTES.saturating_sub(total_bytes);
+        let bytes = load_asset_bytes(app, asset, document_root, cache_dir, remaining)?;
+        total_bytes = total_bytes
+            .checked_add(bytes.len())
+            .filter(|&sum| sum <= MAX_TOTAL_ASSET_BYTES)
+            .ok_or_else(assets_too_large_error)?;
         loaded.push((asset.path.clone(), bytes));
     }
     Ok(loaded)

@@ -29,14 +29,7 @@ function finding(
 }
 
 function childBlocks(block: SafeBlock): SafeBlock[] {
-  if (
-    block.type === 'section' ||
-    block.type === 'container' ||
-    block.type === 'formal' ||
-    block.type === 'columns' ||
-    block.type === 'documentPart'
-  )
-    return block.blocks;
+  if ('blocks' in block && Array.isArray(block.blocks)) return block.blocks;
   if (block.type === 'list') return block.items.flatMap((item) => item.blocks);
   if (block.type === 'descriptionList') return block.items.flatMap((item) => item.descriptionBlocks);
   return [];

@@ -66,11 +66,11 @@ export function formatBibliographyEntry(entry: BibliographyEntry): string {
 // own comment): a chain covering this many SafeInline/SafeBlock variants
 // trips the project's ESLint cyclomatic-complexity limit well before it
 // gets hard to read.
-type InlineCitationCollector = (inline: SafeInline, keys: string[]) => void;
+type InlineCitationCollector = (inline: SafeInline, keys: Set<string>) => void;
 
 const noopInlineCollector: InlineCitationCollector = () => {};
 
-function collectFromChildren(inline: SafeInline, keys: string[]): void {
+function collectFromChildren(inline: SafeInline, keys: Set<string>): void {
   collectCitationKeysFromInlines((inline as { children: SafeInline[] }).children, keys);
 }
 
@@ -88,31 +88,30 @@ const INLINE_CITATION_COLLECTORS: Record<SafeInline['type'], InlineCitationColle
   subscript: collectFromChildren,
   mark: collectFromChildren,
   citation: (inline, keys) => {
-    const key = (inline as Extract<SafeInline, { type: 'citation' }>).key;
-    if (!keys.includes(key)) keys.push(key);
+    keys.add((inline as Extract<SafeInline, { type: 'citation' }>).key);
   },
   indexTerm: noopInlineCollector,
 };
 
-function collectCitationKeysFromInlines(inlines: SafeInline[], keys: string[]): void {
+function collectCitationKeysFromInlines(inlines: SafeInline[], keys: Set<string>): void {
   for (const inline of inlines) INLINE_CITATION_COLLECTORS[inline.type](inline, keys);
 }
 
-type BlockCitationCollector = (block: SafeBlock, keys: string[]) => void;
+type BlockCitationCollector = (block: SafeBlock, keys: Set<string>) => void;
 
 const noopBlockCollector: BlockCitationCollector = () => {};
 
-function collectBlockChildren(block: SafeBlock, keys: string[]): void {
+function collectBlockChildren(block: SafeBlock, keys: Set<string>): void {
   collectCitationKeysFromBlocks((block as { blocks: SafeBlock[] }).blocks, keys);
 }
 
-function collectBlockInlines(block: SafeBlock, keys: string[]): void {
+function collectBlockInlines(block: SafeBlock, keys: Set<string>): void {
   const node = block as { inlines: SafeInline[]; blocks?: SafeBlock[] };
   collectCitationKeysFromInlines(node.inlines, keys);
   if (node.blocks?.length) collectCitationKeysFromBlocks(node.blocks, keys);
 }
 
-function collectFromListBlock(block: SafeBlock, keys: string[]): void {
+function collectFromListBlock(block: SafeBlock, keys: Set<string>): void {
   const items = (block as { items: { inlines: SafeInline[]; blocks: SafeBlock[] }[] }).items;
   for (const item of items) {
     collectCitationKeysFromInlines(item.inlines, keys);
@@ -120,7 +119,7 @@ function collectFromListBlock(block: SafeBlock, keys: string[]): void {
   }
 }
 
-function collectFromDescriptionListBlock(block: SafeBlock, keys: string[]): void {
+function collectFromDescriptionListBlock(block: SafeBlock, keys: Set<string>): void {
   const items = (
     block as {
       items: { termInlines: SafeInline[]; descriptionInlines: SafeInline[]; descriptionBlocks: SafeBlock[] }[];
@@ -133,7 +132,7 @@ function collectFromDescriptionListBlock(block: SafeBlock, keys: string[]): void
   }
 }
 
-function collectFromTableBlock(block: SafeBlock, keys: string[]): void {
+function collectFromTableBlock(block: SafeBlock, keys: Set<string>): void {
   const { rows } = block as { rows: { inlines: SafeInline[] }[][] };
   for (const row of rows) {
     for (const cell of row) collectCitationKeysFromInlines(cell.inlines, keys);
@@ -161,7 +160,7 @@ const BLOCK_CITATION_COLLECTORS: Record<SafeBlock['type'], BlockCitationCollecto
   pageBreak: noopBlockCollector,
 };
 
-function collectCitationKeysFromBlocks(blocks: SafeBlock[], keys: string[]): void {
+function collectCitationKeysFromBlocks(blocks: SafeBlock[], keys: Set<string>): void {
   for (const block of blocks) BLOCK_CITATION_COLLECTORS[block.type](block, keys);
 }
 
@@ -170,9 +169,9 @@ function collectCitationKeysFromBlocks(blocks: SafeBlock[], keys: string[]): voi
  * exactly (same traversal, same dedup-by-first-occurrence), used here by
  * preflightService.ts to flag a cited key absent from the bibliography. */
 export function collectCitationKeys(blocks: SafeBlock[]): string[] {
-  const keys: string[] = [];
+  const keys = new Set<string>();
   collectCitationKeysFromBlocks(blocks, keys);
-  return keys;
+  return [...keys];
 }
 
 /** Cited keys with no matching bibliography entry - Preflight surfaces each

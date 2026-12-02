@@ -166,7 +166,7 @@ export async function exportToPdf(
       [...collectAssetReferences(document), ...coverAssetReferences(docMeta)],
       docPath,
     );
-    const diagramAssets = await collectDiagramAssets(document, themeId);
+    const diagramAssets = await collectDiagramAssets(document, themeId, imageAssets.length);
 
     if (signal?.aborted) return { success: false, errorLine: null };
 

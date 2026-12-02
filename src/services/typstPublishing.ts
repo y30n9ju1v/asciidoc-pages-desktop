@@ -177,19 +177,35 @@ export function createBibliography(bookMetadata?: BookMetadata): BibliographyEnt
  * Silently omitting it would ship an export quietly missing a diagram
  * instead of failing with a clear reason (DESIGN_GUIDELINES.md §7).
  */
-export async function collectDiagramAssets(document: SafeDocument, themeId: ThemeInput): Promise<TypstAsset[]> {
+const MAX_PUBLICATION_ASSETS = 500;
+
+export async function collectDiagramAssets(
+  document: SafeDocument,
+  themeId: ThemeInput,
+  existingAssetCount = 0,
+): Promise<TypstAsset[]> {
   const codes = collectDiagramCodes(document);
   if (codes.length === 0) return [];
 
+  // Deduplicate identical Mermaid sources by content-addressed path before
+  // paying for rendering, and enforce the combined asset cap up front.
+  const uniqueDiagrams = new Map<string, string>();
+  for (const code of codes) {
+    const relativePath = diagramAssetPath(code);
+    if (!uniqueDiagrams.has(relativePath)) uniqueDiagrams.set(relativePath, code);
+  }
+  if (existingAssetCount + uniqueDiagrams.size > MAX_PUBLICATION_ASSETS) {
+    throw new Error(`Too many images/diagrams to publish (limit ${MAX_PUBLICATION_ASSETS}).`);
+  }
+
   const cacheDir = await appCacheDir();
   const assets: TypstAsset[] = [];
-  for (const code of codes) {
+  for (const [relativePath, code] of uniqueDiagrams) {
     const svg = await renderMermaidToSvgString(code, themeId);
     if (!svg) {
       const preview = code.length > 60 ? `${code.slice(0, 60)}...` : code;
       throw new Error(`Failed to render Mermaid diagram for export: ${preview}`);
     }
-    const relativePath = diagramAssetPath(code);
     const resolvedPath = `${cacheDir}/${relativePath}`;
     const dir = dirnameOf(resolvedPath);
     if (dir) await mkdir(dir, { recursive: true });

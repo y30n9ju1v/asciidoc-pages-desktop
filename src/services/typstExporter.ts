@@ -69,7 +69,7 @@ export async function exportToTypst(
       [...collectAssetReferences(document), ...coverAssetReferences(docMeta)],
       docPath,
     );
-    const diagramAssets = await collectDiagramAssets(document, themeId);
+    const diagramAssets = await collectDiagramAssets(document, themeId, imageAssets.length);
     const assets = [...imageAssets, ...diagramAssets];
 
     const request: PdfPublicationRequest = {
