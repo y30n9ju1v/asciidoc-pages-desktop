@@ -88,6 +88,6 @@ Appendix text.
     const fixture = resolve(process.cwd(), 'packages/asciidoc-typst/fixtures/publication-flow.json');
     const { stdout } = await verifyPathWithLean(fixture);
 
-    expect(stdout).toContain('flow: frontMatter,chapter,appendix,chapter');
+    expect(stdout).toContain('flow: frontMatter,chapter,appendix,other,chapter');
   });
 });
