@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -106,5 +106,20 @@ Appendix text.
 
     expect(stdout).toContain('flow: frontMatter,chapter,appendix,other,chapter');
     expect(stdout).toContain('actions: romanPages,arabicPages,appendixHeadings,decimalHeadings');
+  });
+
+  it('shares collision-free label encodings with the Rust Typst writer', async () => {
+    const fixturePath = resolve(process.cwd(), 'packages/asciidoc-typst/fixtures/label-encoding.json');
+    const fixture = JSON.parse(await readFile(fixturePath, 'utf8')) as {
+      cases: Array<{ id: string; label: string }>;
+    };
+
+    for (const labelCase of fixture.cases) {
+      const { stdout } = await run('lake', ['exe', 'safeDocumentVerify', '--label', labelCase.id], {
+        cwd: LEAN_PROJECT,
+        timeout: 120_000,
+      });
+      expect(stdout.trim()).toBe(labelCase.label);
+    }
   });
 });
