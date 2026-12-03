@@ -43,7 +43,7 @@ The native bridge is ignored in ordinary `cargo test`; run it through `test:publ
 
 ## 4. Lean-verified publication boundary
 
-검증 모델과 증명 범위의 상세 설명은 [LEAN_VERIFICATION.md](./LEAN_VERIFICATION.md)를 참고한다.
+검증 모델과 증명 범위의 상세 설명은 [packages/asciidoc-typst/LEAN_VERIFICATION.md](./packages/asciidoc-typst/LEAN_VERIFICATION.md)를 참고한다.
 
 ```sh
 npm run verify:publication-core
