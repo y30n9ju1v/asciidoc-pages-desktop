@@ -116,6 +116,47 @@ function normalizationSummary(block: SafeBlock): unknown {
       return { type: block.type, language: block.language, code: block.code };
     case 'diagram':
       return { type: block.type, code: block.code };
+    case 'list':
+      return {
+        type: block.type,
+        ordered: block.ordered,
+        items: block.items.map((item) => ({
+          text: item.text,
+          ...(item.inlines.some((inline) => inline.type === 'strong') ? { hasStrong: true } : {}),
+          blocks: item.blocks.map(normalizationSummary),
+        })),
+      };
+    case 'table':
+      return {
+        type: block.type,
+        hasHeader: block.hasHeader,
+        rows: block.rows.map((row) =>
+          row.map((cell) => ({ text: cell.text, colspan: cell.colspan ?? 1, rowspan: cell.rowspan ?? 1 })),
+        ),
+      };
+    case 'quote':
+      return {
+        type: block.type,
+        text: block.text,
+        attribution: block.attribution,
+        blocks: (block.blocks ?? []).map(normalizationSummary),
+      };
+    case 'admonition':
+      return {
+        type: block.type,
+        kind: block.kind,
+        text: block.text,
+        blocks: (block.blocks ?? []).map(normalizationSummary),
+      };
+    case 'descriptionList':
+      return {
+        type: block.type,
+        items: block.items.map((item) => ({
+          term: item.term,
+          descriptionText: item.descriptionText,
+          blocks: item.descriptionBlocks.map(normalizationSummary),
+        })),
+      };
     default:
       throw new Error(`unsupported normalization fixture block: ${block.type}`);
   }
