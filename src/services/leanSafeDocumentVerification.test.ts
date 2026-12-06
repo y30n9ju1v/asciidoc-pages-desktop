@@ -617,6 +617,24 @@ graph TD
       documentRoot: '/verified',
     } satisfies PdfPublicationRequest;
 
+    const contractPath = resolve(process.cwd(), 'packages/asciidoc-typst/fixtures/publication-request-contract.json');
+    const contract = JSON.parse(await readFile(contractPath, 'utf8')) as Record<string, string[]>;
+    const sortedKeys = (value: object) => Object.keys(value).sort();
+    expect(sortedKeys(request)).toEqual([...contract.topLevelFields].sort());
+    expect([...new Set([...sortedKeys(request.template), 'accentColor'])].sort()).toEqual(
+      [...contract.templateFields].sort(),
+    );
+    expect(sortedKeys(request.pageSize)).toEqual([...contract.pageSizeFields].sort());
+    expect(sortedKeys(request.cover)).toEqual([...contract.coverFields].sort());
+    expect(sortedKeys(request.publication)).toEqual([...contract.publicationFields].sort());
+    expect(sortedKeys(request.assets[0])).toEqual([...contract.assetFields].sort());
+    expect(sortedKeys(request.bibliography[0])).toEqual([...contract.bibliographyFields].sort());
+
+    const { stdout: contractOutput } = await runLean(['--publication-contract']);
+    expect(contractOutput.trim().split('\n')).toEqual(
+      Object.entries(contract).map(([name, fields]) => `${name}:${fields.join(',')}`),
+    );
+
     await expect(verifyPublicationWithLean(request)).resolves.toMatchObject({
       stdout: expect.stringContaining('verified publication:'),
     });

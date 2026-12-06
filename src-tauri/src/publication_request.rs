@@ -296,6 +296,104 @@ pub fn page_geometry(page_size: &PageSize) -> PageGeometry {
 mod tests {
     use super::*;
 
+    #[test]
+    fn neutral_publication_request_contract_matches_rust_wire_model() {
+        let contract: serde_json::Value = serde_json::from_str(include_str!(
+            "../../packages/asciidoc-typst/fixtures/publication-request-contract.json"
+        ))
+        .expect("neutral publication request contract");
+        let strings = |key: &str| -> Vec<String> {
+            let mut fields: Vec<String> = contract[key]
+                .as_array()
+                .expect("contract array")
+                .iter()
+                .map(|value| value.as_str().expect("contract string").to_owned())
+                .collect();
+            fields.sort();
+            fields
+        };
+        let sorted = |fields: &[&str]| -> Vec<String> {
+            let mut fields: Vec<String> = fields.iter().map(|field| (*field).to_owned()).collect();
+            fields.sort();
+            fields
+        };
+
+        assert_eq!(
+            strings("topLevelFields"),
+            sorted(&[
+                "document",
+                "template",
+                "pageSize",
+                "cover",
+                "publication",
+                "assets",
+                "bibliography",
+                "pdfA",
+                "documentRoot",
+            ])
+        );
+        assert_eq!(
+            strings("templateFields"),
+            sorted(&[
+                "id",
+                "name",
+                "description",
+                "bodyFont",
+                "headingFont",
+                "baseFontSizePt",
+                "lineHeight",
+                "letterSpacingEm",
+                "wordSpacingEm",
+                "paragraphSpacingEm",
+                "firstLineIndentEm",
+                "headingNumbering",
+                "bodyJustification",
+                "chapterStartsOnNewPage",
+                "accentColor",
+            ])
+        );
+        assert_eq!(
+            strings("pageSizeFields"),
+            sorted(&[
+                "id",
+                "name",
+                "dimensions",
+                "widthPx",
+                "description",
+                "printSize",
+                "printMargin",
+            ])
+        );
+        assert_eq!(
+            strings("coverFields"),
+            sorted(&[
+                "title",
+                "subtitle",
+                "author",
+                "publisher",
+                "frontImagePath",
+                "backImagePath",
+            ])
+        );
+        assert_eq!(
+            strings("publicationFields"),
+            sorted(&[
+                "tocDepth",
+                "figureCaption",
+                "tableCaption",
+                "exampleCaption",
+            ])
+        );
+        assert_eq!(
+            strings("assetFields"),
+            sorted(&["path", "resolvedPath", "mediaType"])
+        );
+        assert_eq!(
+            strings("bibliographyFields"),
+            sorted(&["key", "author", "title", "year", "publisher", "url"])
+        );
+    }
+
     fn page_size(id: PageSizeId, hostile_print_size: &str, hostile_print_margin: &str) -> PageSize {
         PageSize {
             id,
