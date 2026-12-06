@@ -2097,4 +2097,58 @@ mod tests {
             .expect("user ids colliding with idx-1/endnote-1 must still compile");
         assert!(pdf.starts_with(b"%PDF-"));
     }
+
+    #[test]
+    fn compiles_bcp47_lang_nth_roots_matrices_math_injection_payloads_and_degenerate_tables() {
+        let mut document = minimal_document();
+        document.metadata.language = "ko-KR".into();
+        document.blocks = vec![
+            SafeBlock::Paragraph {
+                text: "math".into(),
+                inlines: vec![
+                    SafeInline::Math {
+                        tex: r#"\sqrt[3]{x} + \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}"#.into(),
+                    },
+                    SafeInline::Math {
+                        tex: r#"\iftypst $ #text(fill: red)[INJECTED] $ \fi"#.into(),
+                    },
+                    SafeInline::Math {
+                        tex: r#"\includegraphics"#.into(),
+                    },
+                ],
+                location: SafeSourceLocation { line: Some(1) },
+            },
+            SafeBlock::Table {
+                id: None,
+                caption: None,
+                rows: vec![vec![]],
+                has_header: false,
+                column_widths: vec![],
+                column_alignments: vec![],
+                location: SafeSourceLocation { line: Some(2) },
+            },
+            SafeBlock::Table {
+                id: None,
+                caption: None,
+                rows: vec![
+                    vec![crate::safe_document::SafeTableCell::from("A")],
+                    vec![crate::safe_document::SafeTableCell {
+                        text: "B".into(),
+                        inlines: vec![],
+                        colspan: Some(2),
+                        rowspan: None,
+                        align: None,
+                    }],
+                ],
+                has_header: false,
+                column_widths: vec![],
+                column_alignments: vec![],
+                location: SafeSourceLocation { line: Some(3) },
+            },
+        ];
+
+        let pdf = compile(request(document, vec![], false))
+            .expect("bcp47 lang, nth roots, matrices, math injection payloads, and degenerate tables must compile");
+        assert!(pdf.starts_with(b"%PDF-"));
+    }
 }
