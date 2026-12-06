@@ -97,25 +97,8 @@ function expectedFlowActions(events: readonly string[]): string[] {
   return actions;
 }
 
-function normalizationSummary(block: SafeBlock): unknown {
+function compoundNormalizationSummary(block: SafeBlock): unknown {
   switch (block.type) {
-    case 'section':
-      return {
-        type: block.type,
-        id: block.id,
-        title: block.title,
-        level: block.level,
-        blocks: block.blocks.map(normalizationSummary),
-      };
-    case 'paragraph':
-      return { type: block.type, text: block.text };
-    case 'image':
-      if (block.asset.kind !== 'document-relative') throw new Error('fixture image must be document-relative');
-      return { type: block.type, path: block.asset.relativePath, alt: block.alt };
-    case 'code':
-      return { type: block.type, language: block.language, code: block.code };
-    case 'diagram':
-      return { type: block.type, code: block.code };
     case 'list':
       return {
         type: block.type,
@@ -157,6 +140,39 @@ function normalizationSummary(block: SafeBlock): unknown {
           blocks: item.descriptionBlocks.map(normalizationSummary),
         })),
       };
+    default:
+      throw new Error(`unsupported normalization fixture block: ${block.type}`);
+  }
+}
+
+const COMPOUND_NORMALIZATION_TYPES = new Set<SafeBlock['type']>([
+  'list',
+  'table',
+  'quote',
+  'admonition',
+  'descriptionList',
+]);
+
+function normalizationSummary(block: SafeBlock): unknown {
+  if (COMPOUND_NORMALIZATION_TYPES.has(block.type)) return compoundNormalizationSummary(block);
+  switch (block.type) {
+    case 'section':
+      return {
+        type: block.type,
+        id: block.id,
+        title: block.title,
+        level: block.level,
+        blocks: block.blocks.map(normalizationSummary),
+      };
+    case 'paragraph':
+      return { type: block.type, text: block.text };
+    case 'image':
+      if (block.asset.kind !== 'document-relative') throw new Error('fixture image must be document-relative');
+      return { type: block.type, path: block.asset.relativePath, alt: block.alt };
+    case 'code':
+      return { type: block.type, language: block.language, code: block.code };
+    case 'diagram':
+      return { type: block.type, code: block.code };
     default:
       throw new Error(`unsupported normalization fixture block: ${block.type}`);
   }
