@@ -4,7 +4,6 @@
 //! pageSizeService.ts). Field names use `rename_all = "camelCase"` to match
 //! the TS JSON shape exactly, same convention as safe_document.rs.
 use crate::safe_document::SafeDocument;
-use crate::typst_font::FontRole;
 use serde::{Deserialize, Serialize};
 
 pub use crate::publication::BibliographyEntry;
@@ -47,6 +46,13 @@ impl std::fmt::Display for PublishError {
 
 impl std::error::Error for PublishError {}
 
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TemplateFontRole {
+    Serif,
+    Sans,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PublishTemplate {
@@ -56,8 +62,10 @@ pub struct PublishTemplate {
     pub name: String,
     #[allow(dead_code)]
     pub description: String,
-    pub body_font: FontRole,
-    pub heading_font: FontRole,
+    #[allow(dead_code)]
+    pub body_font: TemplateFontRole,
+    #[allow(dead_code)]
+    pub heading_font: TemplateFontRole,
     pub base_font_size_pt: f64,
     pub line_height: f64,
     /// Optional only for requests produced by older app versions. The native

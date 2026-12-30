@@ -360,14 +360,18 @@ fn write_typst_source(
     let style = crate::typst_writer::PublicationStyle::from_template_id(&request.template.id);
     let options = crate::typst_writer::WriteOptions {
         style,
-        body_font: request.template.body_font,
-        heading_font: request.template.heading_font,
+        font_profile: crate::typst_font::FontProfile::default(),
         base_font_size_pt: bounded_value(
             request.template.base_font_size_pt,
             8.0,
             18.0,
             default_base_font_size(style),
         ),
+        code_font_size_pt: 8.6,
+        code_line_numbers: false,
+        code_wrap: true,
+        code_tab_size: 4,
+        listing_caption_position: crate::typst_writer::ListingCaptionPosition::Above,
         line_height: bounded_value(
             request.template.line_height,
             1.1,
@@ -393,10 +397,14 @@ fn write_typst_source(
             2.5,
             default_first_line_indent(style),
         ),
+        running_header_font_size_pt: 8.0,
+        page_number_font_size_pt: 8.0,
         heading_numbering: request.template.heading_numbering,
         body_justification: request.template.body_justification,
         chapter_starts_on_new_page: request.template.chapter_starts_on_new_page,
         facing_pages: false,
+        list_of_figures: true,
+        list_of_tables: true,
         accent_color: validated_accent(request.template.accent_color.as_deref()),
         page_width: geometry.width,
         page_height: geometry.height,
@@ -413,6 +421,7 @@ fn write_typst_source(
         title: &request.cover.title,
         subtitle: &request.cover.subtitle,
         author: &request.cover.author,
+        translator: "",
         publisher: &request.cover.publisher,
         front_image_path: &request.cover.front_image_path,
         back_image_path: &request.cover.back_image_path,
@@ -833,12 +842,13 @@ pub async fn generate_typst_source(request_json: String) -> Result<String, Publi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::publication_request::{PageSize, PageSizeId, PdfCover, PublishTemplate};
+    use crate::publication_request::{
+        PageSize, PageSizeId, PdfCover, PublishTemplate, TemplateFontRole,
+    };
     use crate::safe_document::{
         FormalKind, ReferenceForm, SafeBlock, SafeCodeCallout, SafeDocument, SafeDocumentMetadata,
         SafeInline, SafeSourceLocation, SafeTableCell,
     };
-    use crate::typst_font::FontRole;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     fn template() -> PublishTemplate {
@@ -846,8 +856,8 @@ mod tests {
             id: "manuscript".into(),
             name: "Manuscript".into(),
             description: String::new(),
-            body_font: FontRole::Serif,
-            heading_font: FontRole::Serif,
+            body_font: TemplateFontRole::Serif,
+            heading_font: TemplateFontRole::Serif,
             base_font_size_pt: 11.0,
             line_height: 1.5,
             letter_spacing_em: Some(0.0),

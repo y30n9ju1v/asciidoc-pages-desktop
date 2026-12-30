@@ -33,6 +33,7 @@ typst-layout = "=0.15.1"
 chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
 
 [dev-dependencies]
+proptest = "1"
 tiny-skia = "=0.12.0"
 typst-library = "=0.15.1"
 # Adds tauri::test's mock App/AppHandle (MockRuntime) - used to test that

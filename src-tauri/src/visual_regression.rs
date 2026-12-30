@@ -11,12 +11,12 @@
 //! `UPDATE_SNAPSHOTS=1 cargo test visual_regression`
 #![cfg(test)]
 
-use crate::publication_request::{PageSize, PublishTemplate, TypstAsset};
+use crate::publication_request::{PageSize, PublishTemplate, TemplateFontRole, TypstAsset};
 use crate::safe_document::{
     SafeBlock, SafeDocument, SafeDocumentMetadata, SafeInline, SafeListItem, SafeSourceLocation,
 };
-use crate::typst_font::FontRole;
-use crate::typst_writer::{write_document, Cover, WriteOptions};
+use crate::typst_font::FontProfile;
+use crate::typst_writer::{write_document, Cover, ListingCaptionPosition, WriteOptions};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use typst_as_lib::typst_kit_options::TypstKitFontOptions;
@@ -39,8 +39,8 @@ fn template() -> PublishTemplate {
         id: "manuscript".into(),
         name: "Manuscript".into(),
         description: String::new(),
-        body_font: FontRole::Serif,
-        heading_font: FontRole::Serif,
+        body_font: TemplateFontRole::Serif,
+        heading_font: TemplateFontRole::Serif,
         base_font_size_pt: 11.0,
         line_height: 1.5,
         letter_spacing_em: Some(0.0),
@@ -63,8 +63,8 @@ fn template_for_style(style: crate::typst_writer::PublicationStyle) -> PublishTe
             id: "book-serif".into(),
             name: "Book Serif".into(),
             description: String::new(),
-            body_font: FontRole::Serif,
-            heading_font: FontRole::Serif,
+            body_font: TemplateFontRole::Serif,
+            heading_font: TemplateFontRole::Serif,
             base_font_size_pt: 10.5,
             line_height: 1.7,
             letter_spacing_em: Some(0.0),
@@ -80,8 +80,8 @@ fn template_for_style(style: crate::typst_writer::PublicationStyle) -> PublishTe
             id: "literary".into(),
             name: "Literary".into(),
             description: String::new(),
-            body_font: FontRole::Serif,
-            heading_font: FontRole::Serif,
+            body_font: TemplateFontRole::Serif,
+            heading_font: TemplateFontRole::Serif,
             base_font_size_pt: 11.0,
             line_height: 1.8,
             letter_spacing_em: Some(0.005),
@@ -97,8 +97,8 @@ fn template_for_style(style: crate::typst_writer::PublicationStyle) -> PublishTe
             id: "reference".into(),
             name: "Reference".into(),
             description: String::new(),
-            body_font: FontRole::Sans,
-            heading_font: FontRole::Sans,
+            body_font: TemplateFontRole::Sans,
+            heading_font: TemplateFontRole::Sans,
             base_font_size_pt: 10.0,
             line_height: 1.6,
             letter_spacing_em: Some(0.0),
@@ -132,6 +132,7 @@ fn cover() -> Cover<'static> {
         title: "",
         subtitle: "",
         author: "",
+        translator: "",
         publisher: "",
         front_image_path: "",
         back_image_path: "",
@@ -143,6 +144,7 @@ fn styled_cover() -> Cover<'static> {
         title: "A Publication Title",
         subtitle: "A visual regression edition",
         author: "AsciiDoc Studio",
+        translator: "",
         publisher: "Studio Press",
         front_image_path: "",
         back_image_path: "",
@@ -381,18 +383,26 @@ fn render_to_png(
     let geometry = crate::publication_request::page_geometry(&page_size());
     let options = WriteOptions {
         style,
-        body_font: template.body_font,
-        heading_font: template.heading_font,
+        font_profile: FontProfile::default(),
         base_font_size_pt: template.base_font_size_pt,
+        code_font_size_pt: 8.6,
+        code_line_numbers: false,
+        code_wrap: true,
+        code_tab_size: 4,
+        listing_caption_position: ListingCaptionPosition::Above,
         line_height: template.line_height,
         letter_spacing_em: template.letter_spacing_em.unwrap_or(0.0),
         word_spacing_em: template.word_spacing_em.unwrap_or(0.0),
         paragraph_spacing_em: template.paragraph_spacing_em.unwrap_or(0.0),
         first_line_indent_em: template.first_line_indent_em.unwrap_or(0.0),
+        running_header_font_size_pt: 8.0,
+        page_number_font_size_pt: 8.0,
         heading_numbering: template.heading_numbering,
         body_justification: template.body_justification,
         chapter_starts_on_new_page: template.chapter_starts_on_new_page,
         facing_pages: false,
+        list_of_figures: true,
+        list_of_tables: true,
         accent_color: None,
         page_width: geometry.width,
         page_height: geometry.height,
